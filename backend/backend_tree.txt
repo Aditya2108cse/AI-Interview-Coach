@@ -1,0 +1,122 @@
+Folder PATH listing for volume Windows
+Volume serial number is 00000139 6A64:9A68
+C:\USERS\ADITYA KRISHNA\DOCUMENTS\AI_INTERVIEW_COACH\AI-INTERVIEW-COACH\BACKEND\APP
+│   main.py
+│   test_db.py
+│   test_env.py
+│   test_gemini_env.py
+│   test_gemini_new.py
+│   test_mysql.py
+│   __init__.py
+│   
+├───api
+│   │   ats.py
+│   │   auth.py
+│   │   dashboard.py
+│   │   evaluation.py
+│   │   history.py
+│   │   interview.py
+│   │   profile.py
+│   │   report.py
+│   │   resume.py
+│   │   resume_analysis.py
+│   │   resume_status.py
+│   │   voice.py
+│   │   voice_evaluation.py
+│   │   __init__.py
+│   │   
+│   └───__pycache__
+│           ats.cpython-311.pyc
+│           auth.cpython-311.pyc
+│           dashboard.cpython-311.pyc
+│           evaluation.cpython-311.pyc
+│           history.cpython-311.pyc
+│           interview.cpython-311.pyc
+│           profile.cpython-311.pyc
+│           report.cpython-311.pyc
+│           resume.cpython-311.pyc
+│           resume_analysis.cpython-311.pyc
+│           resume_status.cpython-311.pyc
+│           voice.cpython-311.pyc
+│           voice_evaluation.cpython-311.pyc
+│           __init__.cpython-311.pyc
+│           
+├───core
+│       security.py
+│       
+├───database
+│   │   base.py
+│   │   db.py
+│   │   dependencies.py
+│   │   __init__.py
+│   │   
+│   └───__pycache__
+│           base.cpython-311.pyc
+│           db.cpython-311.pyc
+│           dependencies.cpython-311.pyc
+│           __init__.cpython-311.pyc
+│           
+├───models
+│   │   interview_answer.py
+│   │   interview_question.py
+│   │   interview_session.py
+│   │   mock_interview.py
+│   │   resume.py
+│   │   user.py
+│   │   user_schema.py
+│   │   __init__.py
+│   │   
+│   └───__pycache__
+│           interview_answer.cpython-311.pyc
+│           interview_question.cpython-311.pyc
+│           interview_session.cpython-311.pyc
+│           resume.cpython-311.pyc
+│           user.cpython-311.pyc
+│           user_schema.cpython-311.pyc
+│           __init__.cpython-311.pyc
+│           
+├───schemas
+│   │   interview.py
+│   │   user.py
+│   │   
+│   └───__pycache__
+│           interview.cpython-311.pyc
+│           
+├───services
+│   │   ai_resume_analyzer.py
+│   │   answer_evaluator.py
+│   │   ats_analyzer.py
+│   │   interview_manager.py
+│   │   interview_session.py
+│   │   interview_state.py
+│   │   question_generator.py
+│   │   resume_parser.py
+│   │   speech_to_text.py
+│   │   text_to_speech.py
+│   │   __init__.py
+│   │   
+│   └───__pycache__
+│           ai_resume_analyzer.cpython-311.pyc
+│           answer_evaluator.cpython-311.pyc
+│           ats_analyzer.cpython-311.pyc
+│           interview_session.cpython-311.pyc
+│           question_generator.cpython-311.pyc
+│           resume_parser.cpython-311.pyc
+│           __init__.cpython-311.pyc
+│           
+├───utils
+│   │   auth_dependency.py
+│   │   jwt_handler.py
+│   │   security.py
+│   │   __init__.py
+│   │   
+│   └───__pycache__
+│           auth_dependency.cpython-311.pyc
+│           jwt_handler.cpython-311.pyc
+│           security.cpython-311.pyc
+│           __init__.cpython-311.pyc
+│           
+└───__pycache__
+        main.cpython-311.pyc
+        __init__.cpython-311.pyc
+        
