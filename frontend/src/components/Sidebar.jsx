@@ -13,11 +13,19 @@ import {
   FaChevronRight,
 } from "react-icons/fa";
 
-import { getUser } from "../services/auth";
+import { useNavigate } from "react-router-dom";
+import { logout } from "../services/auth";
+import { FaSignOutAlt } from "react-icons/fa";
 
 export default function Sidebar() {
-
+  const navigate = useNavigate();
   const user = getUser();
+
+  const handleLogout = () => {
+    logout();
+    localStorage.removeItem("guest");
+    navigate("/");
+  };
 
   const menu = [
     {
@@ -154,23 +162,19 @@ export default function Sidebar() {
           </h3>
 
           <button
-            className="w-full bg-blue-600 hover:bg-blue-700 rounded-xl p-4 flex items-center justify-center gap-3 transition"
+            onClick={() => navigate("/interview")}
+            className="w-full bg-blue-600 hover:bg-blue-700 rounded-xl p-4 flex items-center justify-center gap-3 font-semibold transition"
           >
-
             <FaPlay />
-
             Start Interview
-
           </button>
 
           <button
-            className="w-full mt-4 bg-slate-800 hover:bg-slate-700 rounded-xl p-4 flex items-center justify-center gap-3 transition"
+            onClick={() => navigate("/dashboard")}
+            className="w-full mt-3 bg-slate-800 hover:bg-slate-700 rounded-xl p-4 flex items-center justify-center gap-3 transition text-sm"
           >
-
             <FaSyncAlt />
-
             Refresh Dashboard
-
           </button>
 
         </div>
@@ -181,11 +185,11 @@ export default function Sidebar() {
 
       <div className="border-t border-slate-800 p-5">
 
-        <div className="bg-slate-800 rounded-2xl p-4">
+        <div className="bg-slate-800/80 rounded-2xl p-4 flex items-center justify-between">
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
 
-            <div className="w-14 h-14 rounded-full bg-gradient-to-r from-blue-500 to-purple-500 flex items-center justify-center font-bold text-xl">
+            <div className="w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-500 flex items-center justify-center font-bold text-white">
 
               {user?.name
                 ? user.name.charAt(0).toUpperCase()
@@ -193,23 +197,31 @@ export default function Sidebar() {
 
             </div>
 
-            <div>
+            <div className="overflow-hidden">
 
-              <h2 className="font-semibold">
+              <h2 className="font-semibold text-sm truncate">
 
                 {user?.name || "Candidate"}
 
               </h2>
 
-              <p className="text-gray-400 text-sm">
+              <p className="text-gray-400 text-xs truncate">
 
-                {user?.email || "candidate@email.com"}
+                {user?.email || "Guest User"}
 
               </p>
 
             </div>
 
           </div>
+
+          <button
+            onClick={handleLogout}
+            title="Logout"
+            className="p-2.5 hover:bg-red-500/20 text-gray-400 hover:text-red-400 rounded-xl transition"
+          >
+            <FaSignOutAlt size={16} />
+          </button>
 
         </div>
 

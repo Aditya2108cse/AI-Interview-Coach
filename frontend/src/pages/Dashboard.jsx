@@ -29,38 +29,27 @@ export default function Dashboard() {
         resume_uploaded: false,
     });
 
+    const [historyList, setHistoryList] = useState([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-
         loadDashboard();
-
     }, []);
 
     const loadDashboard = async () => {
-
         try {
+            const [dashRes, histRes] = await Promise.all([
+                api.get("/interview/dashboard"),
+                api.get("/interview/history")
+            ]);
 
-            const response = await api.get(
-                "/interview/dashboard"
-            );
-
-            setStats(response.data);
-
-        }
-
-        catch (err) {
-
+            setStats(dashRes.data);
+            setHistoryList(histRes.data || []);
+        } catch (err) {
             console.log(err);
-
-        }
-
-        finally {
-
+        } finally {
             setLoading(false);
-
         }
-
     };
 
     return (
@@ -415,86 +404,24 @@ export default function Dashboard() {
 
                     </div>
 
-                    <div className="space-y-5">
-
-                        <div className="flex justify-between items-center bg-slate-800 p-5 rounded-2xl">
-
-                            <div>
-
-                                <h3 className="font-semibold">
-
-                                    HR Mock Interview
-
-                                </h3>
-
-                                <p className="text-gray-400 text-sm">
-
-                                    Practice Session
-
-                                </p>
-
+                    <div className="space-y-4">
+                        {historyList && historyList.length > 0 ? (
+                            historyList.slice(0, 4).map((item, idx) => (
+                                <div key={idx} className="flex justify-between items-center bg-slate-800/90 border border-slate-700/80 p-4 rounded-2xl">
+                                    <div className="max-w-[70%]">
+                                        <h3 className="font-semibold text-white truncate">{item.question}</h3>
+                                        <p className="text-gray-400 text-xs truncate mt-1">{item.answer || "Answer recorded"}</p>
+                                    </div>
+                                    <span className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 px-3 py-1 rounded-xl text-sm font-bold">
+                                        {item.score}/10
+                                    </span>
+                                </div>
+                            ))
+                        ) : (
+                            <div className="text-center py-6 text-slate-400">
+                                No interview sessions recorded yet. <Link to="/interview" className="text-blue-400 underline">Start your first interview</Link>
                             </div>
-
-                            <span className="bg-green-500 px-3 py-1 rounded-full">
-
-                                8.5/10
-
-                            </span>
-
-                        </div>
-
-                        <div className="flex justify-between items-center bg-slate-800 p-5 rounded-2xl">
-
-                            <div>
-
-                                <h3 className="font-semibold">
-
-                                    Technical Interview
-
-                                </h3>
-
-                                <p className="text-gray-400 text-sm">
-
-                                    Backend Development
-
-                                </p>
-
-                            </div>
-
-                            <span className="bg-blue-500 px-3 py-1 rounded-full">
-
-                                9.0/10
-
-                            </span>
-
-                        </div>
-
-                        <div className="flex justify-between items-center bg-slate-800 p-5 rounded-2xl">
-
-                            <div>
-
-                                <h3 className="font-semibold">
-
-                                    Communication Practice
-
-                                </h3>
-
-                                <p className="text-gray-400 text-sm">
-
-                                    Voice Evaluation
-
-                                </p>
-
-                            </div>
-
-                            <span className="bg-yellow-500 px-3 py-1 rounded-full text-black">
-
-                                7.8/10
-
-                            </span>
-
-                        </div>
-
+                        )}
                     </div>
 
                 </div>

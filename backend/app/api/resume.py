@@ -13,10 +13,9 @@ from app.services.resume_parser import extract_text_from_pdf
 from app.services.ai_resume_analyzer import analyze_resume
 from app.services.question_generator import generate_questions
 
-router = APIRouter(
-    prefix="/resume",
-    tags=["Resume"]
-)
+from app.utils.auth_dependency import get_optional_user
+
+router = APIRouter()
 
 UPLOAD_DIR = "uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
@@ -25,7 +24,8 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 @router.post("/upload")
 async def upload_resume(
     file: UploadFile = File(...),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    user = Depends(get_optional_user)
 ):
 
     if not file.filename.lower().endswith(".pdf"):
@@ -48,13 +48,15 @@ async def upload_resume(
     # Analyze Resume
     analysis = analyze_resume(resume_text)
 
+    user_id = user.id if user else 1
+
     # Save Resume
     resume = Resume(
-        user_id=1,
+        user_id=user_id,
         filename=file.filename,
         file_path=file_path,
         resume_text=resume_text,
-        analysis=analysis
+        analysis=str(analysis) if isinstance(analysis, (dict, list)) else analysis
     )
 
     db.add(resume)

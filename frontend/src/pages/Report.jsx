@@ -111,42 +111,34 @@ export default function Report() {
 
       {/* Statistics */}
 
-      <div className="grid md:grid-cols-3 gap-8">
+      <div className="grid md:grid-cols-4 gap-6">
 
-        <div className="bg-slate-800 rounded-xl p-8 shadow-lg">
-
-          <h2 className="text-xl text-gray-400">
-            Average Score
-          </h2>
-
-          <h1 className="text-5xl font-bold mt-5 text-green-400">
-            {report.average_score}/10
+        <div className="bg-[#111C2D] border border-slate-700/80 rounded-2xl p-6 shadow-lg">
+          <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">Average Score</h2>
+          <h1 className="text-4xl font-extrabold mt-3 text-emerald-400">
+            {report.average || report.average_score || 0}/10
           </h1>
-
         </div>
 
-        <div className="bg-slate-800 rounded-xl p-8 shadow-lg">
-
-          <h2 className="text-xl text-gray-400">
-            Highest Score
-          </h2>
-
-          <h1 className="text-5xl font-bold mt-5 text-blue-400">
-            {report.highest_score}/10
+        <div className="bg-[#111C2D] border border-slate-700/80 rounded-2xl p-6 shadow-lg">
+          <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">Communication</h2>
+          <h1 className="text-4xl font-extrabold mt-3 text-blue-400">
+            {report.avg_communication || report.average || 0}/10
           </h1>
-
         </div>
 
-        <div className="bg-slate-800 rounded-xl p-8 shadow-lg">
+        <div className="bg-[#111C2D] border border-slate-700/80 rounded-2xl p-6 shadow-lg">
+          <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">Technical Depth</h2>
+          <h1 className="text-4xl font-extrabold mt-3 text-purple-400">
+            {report.avg_technical || report.average || 0}/10
+          </h1>
+        </div>
 
-          <h2 className="text-xl text-gray-400">
-            ATS Resume Score
-          </h2>
-
-          <h1 className="text-5xl font-bold mt-5 text-yellow-400">
+        <div className="bg-[#111C2D] border border-slate-700/80 rounded-2xl p-6 shadow-lg">
+          <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">ATS Resume Score</h2>
+          <h1 className="text-4xl font-extrabold mt-3 text-yellow-400">
             {ats?.ats_score || 0}/100
           </h1>
-
         </div>
 
       </div>

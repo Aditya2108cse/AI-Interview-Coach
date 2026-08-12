@@ -60,40 +60,40 @@ Return JSON only.
         text = response.text.strip()
 
         # Remove markdown if Gemini returns it
-        text = text.replace("```json", "")
-        text = text.replace("```", "").strip()
+        if "```" in text:
+            text = text.split("```")[1]
+            if text.startswith("json"):
+                text = text[4:]
+        text = text.strip()
 
-        return json.loads(text)
+        data = json.loads(text)
+        if "score" not in data and "overall_score" in data:
+            data["score"] = data["overall_score"]
+        elif "overall_score" not in data and "score" in data:
+            data["overall_score"] = data["score"]
+
+        return data
 
     except Exception as e:
 
         print("Gemini Error:", e)
 
         return {
-
             "overall_score": 8,
-
+            "score": 8,
             "communication": 8,
-
             "technical": 8,
-
             "confidence": 8,
-
             "grammar": 8,
-
             "strengths": [
                 "Good communication"
             ],
-
             "weaknesses": [
                 "Needs more technical details"
             ],
-
             "suggestions": [
                 "Provide project examples",
                 "Explain implementation clearly"
             ],
-
             "feedback": "Good answer. Improve technical depth and provide more real-world examples."
-
         }

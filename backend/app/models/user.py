@@ -25,7 +25,7 @@ class User(Base):
         index=True
     )
 
-    password = Column(
+    password_hash = Column(
         String(255),
         nullable=False
     )

@@ -7,63 +7,32 @@ import Resume from "./pages/Resume";
 import Interview from "./pages/Interview";
 import History from "./pages/History";
 import ATS from "./pages/ATS";
-// Create these later
 import Report from "./pages/Report";
 import Profile from "./pages/Profile";
+import ProtectedRoute from "./components/ProtectedRoute";
 
 function App() {
   return (
     <BrowserRouter>
-
       <Routes>
-
-        {/* Authentication */}
-
+        {/* Public Authentication Routes */}
         <Route path="/" element={<Login />} />
-
         <Route path="/register" element={<Register />} />
 
-        {/* Dashboard */}
+        {/* Protected Application Routes */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/resume" element={<Resume />} />
+          <Route path="/interview" element={<Interview />} />
+          <Route path="/history" element={<History />} />
+          <Route path="/ats" element={<ATS />} />
+          <Route path="/report" element={<Report />} />
+          <Route path="/profile" element={<Profile />} />
+        </Route>
 
-        <Route path="/dashboard" element={<Dashboard />} />
-
-        {/* Resume */}
-
-        <Route path="/resume" element={<Resume />} />
-
-        {/* Interview */}
-
-        <Route path="/interview" element={<Interview />} />
-
-        {/* History */}
-
-        <Route path="/history" element={<History />} />
-
-        {/* Report */}
-
-        <Route path="/report" element={<Report />} />
-
-        {/* Profile */}
-
-        <Route path="/profile" element={<Profile />} />
-
-        {/* Unknown Route */}
-        
-        <Route
-
-          path="/ats"
-
-          element={<ATS />}
-
-        />
-
-        <Route
-          path="*"
-          element={<Navigate to="/" replace />}
-        />
-
+        {/* Fallback */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-
     </BrowserRouter>
   );
 }

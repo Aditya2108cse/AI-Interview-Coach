@@ -19,6 +19,14 @@ class InterviewAnswer(Base):
 
     score = Column(Integer)
 
+    communication = Column(Integer, nullable=True)
+
+    technical = Column(Integer, nullable=True)
+
+    confidence = Column(Integer, nullable=True)
+
+    grammar = Column(Integer, nullable=True)
+
     feedback = Column(Text)
 
     created_at = Column(
