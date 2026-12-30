@@ -1,17 +1,22 @@
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import {NavLink,Outlet,Link,useLocation} from "react-router-dom";
-import {FiActivity,FiGrid,FiMic,FiFileText,FiClock,FiTarget,FiSettings,FiLogOut,FiMenu,FiX,FiMoon,FiSun,FiChevronRight} from "react-icons/fi";
+import {FiActivity,FiGrid,FiMic,FiFileText,FiClock,FiTarget,FiSettings,FiLogOut,FiMenu,FiX,FiMoon,FiSun,FiChevronRight,FiBookOpen} from "react-icons/fi";
 import {useAuth} from "../context/AuthContext";
 
 const links=[
-  ["/dashboard","Overview",FiGrid],["/interview","Mock interviews",FiMic],["/resume","Resume & ATS",FiFileText],["/history","Interview history",FiClock],["/learning","Learning plan",FiTarget],["/profile","Settings",FiSettings],
+  ["/dashboard","Overview",FiGrid],["/interview","Mock interviews",FiMic],["/resume","Resume & ATS",FiFileText],["/history","Interview history",FiClock],["/learning","Learning plan",FiTarget],["/offline","Question bank",FiBookOpen],["/profile","Settings",FiSettings],
 ];
 export function Brand(){return <Link to="/" className="brand"><span className="brand-icon"><FiActivity/></span><span>Interview<span className="brand-accent">Coach</span></span></Link>}
 export function useTheme(){
-  const [theme,setTheme]=useState(()=>localStorage.getItem("coach-theme")||"light");
-  document.documentElement.dataset.theme=theme;
-  const toggle=()=>{const next=theme==="light"?"dark":"light";localStorage.setItem("coach-theme",next);setTheme(next);};
-  return {theme,toggle};
+  const [preference,setPreference]=useState(()=>localStorage.getItem("coach-theme")||"system");
+  const [systemDark,setSystemDark]=useState(()=>matchMedia("(prefers-color-scheme: dark)").matches);
+  const theme=preference==="system"?(systemDark?"dark":"light"):preference;
+  useEffect(()=>{const media=matchMedia("(prefers-color-scheme: dark)");const change=e=>setSystemDark(e.matches);media.addEventListener("change",change);return()=>media.removeEventListener("change",change);},[]);
+  useEffect(()=>{document.documentElement.dataset.theme=theme;},[theme]);
+  useEffect(()=>{const change=()=>setPreference(localStorage.getItem("coach-theme")||"system");window.addEventListener("coach:theme",change);return()=>window.removeEventListener("coach:theme",change);},[]);
+  const setTheme=next=>{localStorage.setItem("coach-theme",next);setPreference(next);window.dispatchEvent(new Event("coach:theme"));};
+  const toggle=()=>setTheme(theme==="light"?"dark":"light");
+  return {theme,toggle,preference,setTheme};
 }
 export default function Layout(){
   const [open,setOpen]=useState(false);
