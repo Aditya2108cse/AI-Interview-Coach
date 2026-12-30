@@ -1,10 +1,13 @@
 import axios from "axios";
 import { Capacitor } from "@capacitor/core";
 import { SecureStoragePlugin } from "capacitor-secure-storage-plugin";
+import {checkServerConnection,nativeServerUrl} from "./serverConnection";
 
 export const native = Capacitor.isNativePlatform();
-const url = (native && localStorage.getItem("coach-api-url")) || import.meta.env.VITE_API_URL || "/api";
-export const configError = native && !/^https:\/\//i.test(url) ? "This Android build requires a hosted HTTPS API. Configure VITE_API_URL and rebuild." : "";
+export const defaultNativeUrl = nativeServerUrl({defaultUrl:import.meta.env.VITE_NATIVE_API_URL||import.meta.env.VITE_API_URL});
+const url = native ? nativeServerUrl({saved:localStorage.getItem("coach-api-url"),defaultUrl:defaultNativeUrl,
+  setupRequested:localStorage.getItem("coach-server-setup")==="true"}) : import.meta.env.VITE_API_URL || "/api";
+export const configError = native && !url ? "Connect to a trusted InterviewCoach API to use account features." : "";
 const authApi = axios.create({ baseURL: url, withCredentials: !native, timeout: 45000 });
 const api = axios.create({ baseURL: url, withCredentials: !native, timeout: 45000 });
 let accessToken = null;
@@ -96,14 +99,17 @@ api.interceptors.response.use(r=>r,async err=>{
 });
 export default api;
 
-export function configureNativeServer(value) {
-  const parsed=new URL(value);
-  if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.search||parsed.hash)throw new Error("Enter a trusted HTTPS API URL with no credentials, query or fragment.");
-  localStorage.setItem("coach-api-url",parsed.href.replace(/\/$/,""));
+export async function configureNativeServer(value) {
+  const validated = await checkServerConnection(value);
+  localStorage.setItem("coach-api-url",validated);
+  localStorage.removeItem("coach-server-setup");
+  window.location.hash = "#/";
   window.location.reload();
 }
 export async function resetNativeServer() {
   try { await signOut(); } catch {}
   localStorage.removeItem("coach-api-url");
+  localStorage.setItem("coach-server-setup","true");
+  window.location.hash = "#/";
   window.location.reload();
 }

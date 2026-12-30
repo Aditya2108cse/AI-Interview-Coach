@@ -81,3 +81,39 @@ The user's reported `Speech recognition: network` comes from the browser provide
 - Device transcription is optional and English-only. A pinned, quantized Whisper Tiny model is fetched from public Hugging Face storage on the user's explicit request, then used entirely in an isolated browser worker via bundled ONNX WASM. This avoids network recognition services and additional paid APIs. Model (~42 MB) is not in the APK. On-device cache is removable from Settings. First initialization needs network/storage; actual CPU and memory performance depends on the device. The system recognizer remains available for supported languages; manual text is always available.
 - Actual synthetic-fixture test using the built worker and the seven authentic pinned model files transcribed “This is a microphone test, a processor running program.” This confirms real inference, not perfect accuracy; users must review and edit transcripts. No actual human microphone or Android hardware was available in the test environment.
 - Regression coverage includes real Chromium synthetic camera/mic devices, microphone meter, network/permission failure, draft preservation, real MediaRecorder and PCM decoding, worker protocol, blocked real model downloads, pause cleanup, mobile viewport and same-origin permissions policy. No new DB migration or production promotion.
+
+## Password recovery and voice playback increment
+
+- Added show/hide password controls, an authenticated one-time recovery key,
+  optional verified-sender email reset, 30-minute reset links, generic recovery
+  responses, request rate limits and token versioning on reset. Migration
+  `0004_password_recovery` is additive. Email delivery was tested with a mock;
+  a real verified sender and private key are still required.
+- Voice settings now choose an available system voice, provide speed and volume,
+  and expand English technical acronyms for speech without changing question text.
+- Application commit `7a792bc9e91380f9e4a0411e69cd5ad92bb1afe4` passed 25 backend
+  tests, 8 browser tests, PostgreSQL verification, frontend build/lint, offline
+  PWA check and Android build/unit tests. The review preview reached READY at
+  `ai-interview-coach-preview-mu1k0rw2o-aditya2108cses-projects.vercel.app`.
+  Preview schema was verified at `0004_password_recovery`; production commit
+  `726e082` and schema `0002_shared_limits` were unchanged.
+- Debug APK verified at 11,964,638 bytes. SHA-256:
+  `ff312f56d6ac0d866f9ba3a726059a17d894cf4783c71ccc5a9142bf25453d7f`.
+  Physical Android testing, email delivery with a real sender and production
+  review remain outstanding.
+
+## Documentation and Android connection setup
+
+- Main README now focuses on the feature set, stack, architecture, quick local
+  start, Android build, project layout and limitations. Detailed setup and
+  deployment instructions live in dedicated documentation.
+- The native app supports the public build-time `VITE_NATIVE_API_URL` setting
+  (with manual server override). A manual connection checks health and updated
+  recovery API compatibility via credential-free HTTPS requests before saving.
+  Server changes explicitly sign out and reopen setup. Protected previews are
+  not made public and no credentials or protection bypass are embedded in APKs.
+- Verified the existing production server's `/api/healthz` is ready, but its
+  `/api/auth/recovery-options` endpoint is not yet present. It is not the
+  correct backend for the latest features.
+- Local verification: 25 backend and 10 Playwright tests passed, frontend
+  build and lint succeeded (existing advisory warnings).

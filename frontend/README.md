@@ -1,16 +1,20 @@
-# React + Vite
+# InterviewCoach frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React and Vite power the responsive website, PWA and Capacitor Android app.
+This folder contains the routes, reusable UI, API integration and device-media
+services.
 
-Currently, two official plugins are available:
+See the [project README](../README.md) for the complete setup and
+[local development guide](../docs/local-setup.md) for voice, testing and Android.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+npm ci
+npm run dev
+```
 
-## React Compiler
+The backend should be listening on port 8000. Browser development proxies
+`/api` to FastAPI. For CPU-only frontend installations, set
+`ONNXRUNTIME_NODE_INSTALL_CUDA=skip` before installing dependencies.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Other commands: `npm run build`, `npm run lint`, `npm run android:sync`.
+Keep all provider keys and server secrets outside frontend environment files.
