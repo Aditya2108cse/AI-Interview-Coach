@@ -1,7 +1,13 @@
 import os, tempfile
 from pathlib import Path
 os.environ["SECRET_KEY"] = "test-only-random-secret-not-for-production-23456789"
-os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(tempfile.mkdtemp()) / "test.db")
+test_url = os.environ.get("COACH_TEST_DATABASE_URL")
+if test_url:
+    from sqlalchemy.engine import make_url
+    parsed = make_url(test_url)
+    if parsed.get_backend_name() != "postgresql" or not (parsed.database or "").endswith("_test"):
+        raise RuntimeError("COACH_TEST_DATABASE_URL must point to a dedicated PostgreSQL database ending in _test; tests recreate its tables.")
+os.environ["DATABASE_URL"] = test_url or "sqlite:///" + str(Path(tempfile.mkdtemp()) / "test.db")
 os.environ["APP_ENV"] = "development"
 os.environ["GEMINI_API_KEY"] = ""
 import pytest

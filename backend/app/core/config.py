@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 import os
+from urllib.parse import urlsplit
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
@@ -9,10 +10,27 @@ class Settings:
     def __init__(self):
         self.production = os.getenv("APP_ENV") == "production"
         self.database_url = os.getenv("DATABASE_URL", "sqlite:///./coach.db")
+        # Render and other managed PostgreSQL providers use a generic DSN.
+        # psycopg v3 is the installed production driver.
+        for prefix in ("postgres://", "postgresql://"):
+            if self.database_url.startswith(prefix):
+                self.database_url = "postgresql+psycopg://" + self.database_url[len(prefix):]
+                break
+        if self.production and not self.database_url.startswith("postgresql+psycopg://"):
+            raise RuntimeError("Production requires a persistent PostgreSQL database.")
         self.secret = os.getenv("SECRET_KEY", "")
         if len(self.secret) < 32 or self.secret == "supersecretkey123":
             raise RuntimeError("Set SECRET_KEY to a random secret of at least 32 characters.")
-        self.origins = [x.strip() for x in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,https://localhost").split(",") if x.strip()]
+        default_origins = "https://localhost" if self.production else "http://localhost:5173,http://127.0.0.1:5173,https://localhost"
+        self.origins = [x.strip().rstrip("/") for x in os.getenv("CORS_ORIGINS", default_origins).split(",") if x.strip()]
+        render_url = os.getenv("RENDER_EXTERNAL_URL", "")
+        if render_url:
+            parsed = urlsplit(render_url)
+            if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.path not in ("", "/") or parsed.query or parsed.fragment:
+                raise RuntimeError("RENDER_EXTERNAL_URL must be an HTTPS origin.")
+            origin = parsed.scheme + "://" + parsed.netloc
+            if origin not in self.origins:
+                self.origins.append(origin)
         if "*" in self.origins:
             raise RuntimeError("Explicit CORS origins are required.")
         self.gemini_key = os.getenv("GEMINI_API_KEY", "")

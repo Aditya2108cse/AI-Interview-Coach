@@ -1,0 +1,43 @@
+from fastapi.testclient import TestClient
+from app.web import create_web_app
+from app.core.config import Settings
+
+
+def test_deployed_spa_api_and_native(client, tmp_path):
+    (tmp_path / "index.html").write_text("<html>InterviewCoach</html>")
+    (tmp_path / "app.js").write_text("console.log('test')")
+    with TestClient(create_web_app(tmp_path), base_url="http://localhost:5173") as web:
+        assert "InterviewCoach" in web.get("/").text
+        assert "InterviewCoach" in web.get("/dashboard", headers={"Accept": "text/html"}).text
+        assert web.get("/missing.js", headers={"Accept": "text/html"}).status_code == 404
+        assert web.get("/api/unknown", headers={"Accept": "text/html"}).status_code == 404
+        assert web.get("/api/healthz").json() == {"status": "ready"}
+        assert web.get("/api/auth/me").status_code == 401
+        assert web.get("/api/auth/me").headers["cache-control"] == "no-store"
+        assert web.get("/").headers["x-content-type-options"] == "nosniff"
+        credentials = {"name": "Test", "email": "web@example.test", "password": "secure-test-password"}
+        assert web.post("/api/auth/register", json=credentials).status_code == 201
+        creds = {k: v for k, v in credentials.items() if k != "name"}
+        r = web.post("/api/auth/login", json=creds, headers={"Origin": "http://localhost:5173"})
+        assert r.status_code == 200
+        assert "HttpOnly" in r.headers["set-cookie"]
+        assert web.post("/api/auth/refresh", headers={"Origin": "http://localhost:5173"}).status_code == 200
+        preflight = web.options("/api/auth/login", headers={"Origin": "https://localhost",
+            "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type"})
+        assert preflight.status_code == 200
+        assert preflight.headers["access-control-allow-origin"] == "https://localhost"
+        native = web.post("/api/auth/login?native=true", json=creds, headers={"Origin": "https://localhost"})
+        assert native.status_code == 200 and native.json()["refresh_token"]
+        assert web.post("/api/auth/refresh", json={"refresh_token": native.json()["refresh_token"]},
+            headers={"Origin": "https://localhost"}).status_code == 200
+
+
+def test_render_config(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://coach:example@database:5432/coach")
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://coach.example")
+    monkeypatch.setenv("CORS_ORIGINS", "https://localhost")
+    cfg = Settings()
+    assert cfg.database_url.startswith("postgresql+psycopg://")
+    assert cfg.cookie_secure
+    assert cfg.origins == ["https://localhost", "https://coach.example"]
