@@ -1,26 +1,23 @@
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
-from dotenv import load_dotenv
-import os
+from sqlalchemy.pool import NullPool
+from app.core.config import settings
 
-load_dotenv()
+url = settings().database_url
+if url.startswith("sqlite"):
+    engine = create_engine(url, pool_pre_ping=True, connect_args={"check_same_thread": False})
+else:
+    # Neon provides a pooled endpoint; don't multiply persistent connections per function.
+    engine = create_engine(url, poolclass=NullPool,
+                           connect_args={"connect_timeout": 10, "prepare_threshold": None})
+if url.startswith("sqlite"):
+    @event.listens_for(engine, "connect")
+    def sqlite_foreign_keys(dbapi_connection, _):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
 
-DATABASE_URL = os.getenv("DATABASE_URL")
-
-engine = create_engine(
-    DATABASE_URL,
-    echo=True
-)
-
-SessionLocal = sessionmaker(
-    autocommit=False,
-    autoflush=False,
-    bind=engine
-)
-
+SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 def get_db():
-    db = SessionLocal()
-    try:
+    with SessionLocal() as db:
         yield db
-    finally:
-        db.close()

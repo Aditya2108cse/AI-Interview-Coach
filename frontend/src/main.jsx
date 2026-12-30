@@ -6,6 +6,7 @@ import App from "./App.jsx";
 
 import AuthProvider from "./context/AuthContext";
 
+document.documentElement.dataset.theme=localStorage.getItem("coach-theme")||"light";
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <AuthProvider>

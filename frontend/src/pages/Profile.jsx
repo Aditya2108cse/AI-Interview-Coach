@@ -1,95 +1,10 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import Layout from "../components/Layout";
-import api from "../services/api";
-import { logout } from "../services/auth";
-import { FaUser, FaEnvelope, FaCalendarAlt, FaSignOutAlt, FaShieldAlt } from "react-icons/fa";
-
-export default function Profile() {
-  const navigate = useNavigate();
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    loadProfile();
-  }, []);
-
-  const loadProfile = async () => {
-    try {
-      const response = await api.get("/auth/profile");
-      setUser(response.data);
-    } catch (err) {
-      console.log(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleLogout = () => {
-    logout();
-    localStorage.removeItem("guest");
-    navigate("/");
-  };
-
-  if (loading) {
-    return (
-      <Layout>
-        <div className="flex justify-center items-center h-96">
-          <h2 className="text-2xl font-bold text-slate-400 animate-pulse">Loading User Profile...</h2>
-        </div>
-      </Layout>
-    );
-  }
-
-  return (
-    <Layout>
-      <div className="max-w-4xl mx-auto">
-        <h1 className="text-4xl font-extrabold text-white mb-8 flex items-center gap-3">
-          <FaUser className="text-blue-500" /> My Account Profile
-        </h1>
-
-        <div className="bg-[#111C2D] border border-slate-700/80 rounded-3xl p-8 lg:p-10 shadow-2xl">
-          <div className="flex flex-col md:flex-row items-center gap-8 border-b border-slate-700 pb-8">
-            <div className="w-28 h-28 rounded-3xl bg-gradient-to-tr from-blue-600 to-purple-600 flex items-center justify-center text-4xl font-extrabold text-white shadow-xl">
-              {user?.name ? user.name.charAt(0).toUpperCase() : "U"}
-            </div>
-
-            <div className="text-center md:text-left flex-1">
-              <h2 className="text-3xl font-extrabold text-white">{user?.name || "Candidate"}</h2>
-              <p className="text-slate-400 mt-1 flex items-center justify-center md:justify-start gap-2">
-                <FaEnvelope size={14} /> {user?.email || "guest@example.com"}
-              </p>
-              <div className="mt-4 flex flex-wrap justify-center md:justify-start gap-3">
-                <span className="bg-blue-500/20 text-blue-300 border border-blue-500/30 px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5">
-                  <FaShieldAlt /> Authenticated Candidate
-                </span>
-              </div>
-            </div>
-
-            <button
-              onClick={handleLogout}
-              className="bg-red-600/20 border border-red-500/40 hover:bg-red-600 text-red-300 hover:text-white px-6 py-3 rounded-2xl font-semibold flex items-center gap-2 transition"
-            >
-              <FaSignOutAlt /> Sign Out
-            </button>
-          </div>
-
-          <div className="grid md:grid-cols-2 gap-6 mt-8">
-            <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6">
-              <span className="text-xs uppercase font-bold text-slate-400">Member ID</span>
-              <p className="text-2xl font-bold text-white mt-1">#{user?.id || 1}</p>
-            </div>
-            <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6">
-              <span className="text-xs uppercase font-bold text-slate-400 flex items-center gap-2">
-                <FaCalendarAlt /> Joined Date
-              </span>
-              <p className="text-2xl font-bold text-white mt-1">
-                {user?.created_at ? new Date(user.created_at).toLocaleDateString() : "Recent"}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </Layout>
-  );
+import {useState} from "react";
+import {useAuth} from "../context/AuthContext";
+import api,{native,resetNativeServer} from "../services/api";
+import {PageHead,ErrorNotice,prettyDate} from "../components/UI";
+import {FiTrash2,FiLogOut} from "react-icons/fi";
+export default function Profile(){
+ const {user,logout}=useAuth();const [error,setError]=useState(null),[busy,setBusy]=useState(false),[done,setDone]=useState(false),[confirmation,setConfirmation]=useState("");
+ async function clear(){setBusy(true);setError(null);try{await api.delete("/auth/practice-data");setDone(true);setConfirmation("");}catch(e){setError(e);}finally{setBusy(false);}}
+ return <><PageHead title="Account & privacy" subtitle="Manage your session and stored practice data."/><ErrorNotice error={error}/><section className="panel profile-panel"><div className="profile-head"><span className="avatar large-avatar">{user.name[0].toUpperCase()}</span><div><h2>{user.name}</h2><p>{user.email}</p><small>Member since {prettyDate(user.created_at)}</small></div></div><button className="btn secondary" onClick={()=>logout().catch(setError)}><FiLogOut/>Sign out</button></section>{native&&<section className="panel"><h2>Server connection</h2><p>Changing servers signs you out of the current workspace.</p><button className="btn secondary" onClick={()=>{if(window.confirm("Sign out and change the server?"))resetNativeServer();}}>Change API server</button></section>}<section className="panel"><h2>Your data</h2><p>Interview questions, responses, feedback and extracted resume text are stored in your account. AI processing sends only the interview context or resume you select to the configured model provider. Voice transcription uses your device's available speech service; this application does not store audio recordings.</p><p>Delete your current practice data at any time. Older records created before this upgrade are retained separately for an administrator to verify and migrate safely.</p><div className="danger-zone"><h3>Delete all current practice data</h3><p>This permanently deletes your saved resumes, interview sessions and reports. It does not delete your account.</p>{done&&<div className="notice" role="status">Your practice data has been deleted.</div>}<label>Type DELETE to confirm<input value={confirmation} onChange={e=>setConfirmation(e.target.value)}/></label><button className="btn danger" disabled={busy||confirmation!=="DELETE"} onClick={clear}><FiTrash2/>{busy?"Deleting…":"Delete practice data"}</button></div></section></>
 }

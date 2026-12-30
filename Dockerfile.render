@@ -1,0 +1,22 @@
+# One HTTPS service keeps browser access tokens and secure refresh cookies same-origin.
+FROM node:24-alpine AS web
+WORKDIR /web
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/ ./
+ENV VITE_API_URL=/api
+RUN npm run build
+
+FROM python:3.12-slim AS runtime
+WORKDIR /app
+COPY backend/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home --uid 10001 coach
+COPY backend/app ./app
+COPY backend/migrations ./migrations
+COPY backend/alembic.ini .
+COPY --from=web /web/dist /app/web/dist
+ENV COACH_WEB_DIR=/app/web/dist PYTHONUNBUFFERED=1
+USER coach
+EXPOSE 10000
+# Intentionally use one worker for the existing process-local rate limiter.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.web:create_app --factory --host 0.0.0.0 --port ${PORT:-10000} --workers 1"]

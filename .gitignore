@@ -34,3 +34,24 @@ Thumbs.db
 # Environment
 # -----------------------
 .env
+*.db
+*.db-journal
+*.sqlite*
+.pytest_cache/
+__pycache__/
+frontend/.env*
+!frontend/.env.example
+frontend/android/.gradle/
+frontend/android/local.properties
+frontend/android/app/build/
+frontend/android/build/
+*.jks
+*.keystore
+
+frontend/test-results/
+frontend/playwright-report/
+frontend/android/.idea/
+frontend/android/app/src/main/assets/
+frontend/android/.kotlin/
+.vercel/
+/public/

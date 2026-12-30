@@ -1,13 +1,8 @@
-import { Navigate, Outlet } from "react-router-dom";
-import { isLoggedIn } from "../services/auth";
-
-export default function ProtectedRoute() {
-  const guest = localStorage.getItem("guest") === "true";
-  const authenticated = isLoggedIn();
-
-  if (!authenticated && !guest) {
-    return <Navigate to="/" replace />;
-  }
-
-  return <Outlet />;
+import {Navigate,Outlet,useLocation} from "react-router-dom";
+import {useAuth} from "../context/AuthContext";
+export default function ProtectedRoute(){
+  const {user,ready}=useAuth();
+  const location=useLocation();
+  if(!ready)return <div className="center-page" role="status">Loading your workspace…</div>;
+  return user?<Outlet/>:<Navigate to="/login" replace state={{from:location.pathname}}/>;
 }

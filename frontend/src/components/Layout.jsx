@@ -1,32 +1,35 @@
-import Sidebar from "./Sidebar";
-import Topbar from "./Topbar";
+import {useState} from "react";
+import {NavLink,Outlet,Link,useLocation} from "react-router-dom";
+import {FiActivity,FiGrid,FiMic,FiFileText,FiClock,FiTarget,FiSettings,FiLogOut,FiMenu,FiX,FiMoon,FiSun,FiChevronRight} from "react-icons/fi";
+import {useAuth} from "../context/AuthContext";
 
-export default function Layout({ children }) {
-  return (
-    <div className="flex min-h-screen bg-[#08111F] text-white">
-
-      {/* Sidebar */}
-
-      <Sidebar />
-
-      {/* Main Content */}
-
-      <div className="flex-1 ml-72">
-
-        {/* Top Navigation */}
-
-        <Topbar />
-
-        {/* Page Content */}
-
-        <main className="p-8">
-
-          {children}
-
-        </main>
-
-      </div>
-
-    </div>
-  );
+const links=[
+  ["/dashboard","Overview",FiGrid],["/interview","Mock interviews",FiMic],["/resume","Resume & ATS",FiFileText],["/history","Interview history",FiClock],["/learning","Learning plan",FiTarget],["/profile","Settings",FiSettings],
+];
+export function Brand(){return <Link to="/" className="brand"><span className="brand-icon"><FiActivity/></span><span>Interview<span className="brand-accent">Coach</span></span></Link>}
+export function useTheme(){
+  const [theme,setTheme]=useState(()=>localStorage.getItem("coach-theme")||"light");
+  document.documentElement.dataset.theme=theme;
+  const toggle=()=>{const next=theme==="light"?"dark":"light";localStorage.setItem("coach-theme",next);setTheme(next);};
+  return {theme,toggle};
+}
+export default function Layout(){
+  const [open,setOpen]=useState(false);
+  const {user,logout}=useAuth();
+  const {theme,toggle}=useTheme();
+  const location=useLocation();
+  const current=links.find(([path])=>location.pathname.startsWith(path))?.[1]||"Interview workspace";
+  return <div className="app-shell">
+    {open&&<button className="mobile-overlay" aria-label="Close menu" onClick={()=>setOpen(false)}/>}
+    <aside className={"sidebar "+(open?"sidebar-open":"")}>
+      <div className="sidebar-brand"><Brand/><button className="icon-btn mobile-close" aria-label="Close navigation" onClick={()=>setOpen(false)}><FiX/></button></div>
+      <div className="nav-caption">WORKSPACE</div>
+      <nav aria-label="Main navigation">{links.map(([path,label,Icon])=><NavLink key={path} to={path} onClick={()=>setOpen(false)} className={({isActive})=>"nav-item "+(isActive?"active":"")}><Icon/><span>{label}</span></NavLink>)}</nav>
+      <div className="sidebar-bottom"><div className="user-mini"><span className="avatar">{user?.name?.[0]?.toUpperCase()}</span><div><strong>{user?.name}</strong><small>{user?.email}</small></div></div><button className="nav-item signout" onClick={()=>logout().catch(()=>{})}><FiLogOut/>Sign out</button></div>
+    </aside>
+    <main className="main-content">
+      <header className="app-top"><div className="breadcrumb"><button className="icon-btn mobile-menu" aria-label="Open navigation" onClick={()=>setOpen(true)}><FiMenu/></button><span>Workspace</span><FiChevronRight/><strong>{current}</strong></div><button className="icon-btn" aria-label={theme==="dark"?"Switch to light theme":"Switch to dark theme"} onClick={toggle}>{theme==="dark"?<FiSun/>:<FiMoon/>}</button></header>
+      <div className="page-content"><Outlet/></div>
+    </main>
+  </div>
 }

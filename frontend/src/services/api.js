@@ -1,17 +1,90 @@
 import axios from "axios";
+import { Capacitor } from "@capacitor/core";
+import { SecureStoragePlugin } from "capacitor-secure-storage-plugin";
 
-const api = axios.create({
-  baseURL: "http://127.0.0.1:8000",
-});
+export const native = Capacitor.isNativePlatform();
+const url = (native && localStorage.getItem("coach-api-url")) || import.meta.env.VITE_API_URL || "/api";
+export const configError = native && !/^https:\/\//i.test(url) ? "This Android build requires a hosted HTTPS API. Configure VITE_API_URL and rebuild." : "";
+const authApi = axios.create({ baseURL: url, withCredentials: !native, timeout: 45000 });
+const api = axios.create({ baseURL: url, withCredentials: !native, timeout: 45000 });
+let accessToken = null;
+let refreshTask = null;
+// Scope native tokens to the exact API origin/base so a server switch cannot leak a token.
+const secretKey = "coach-refresh-v2:" + url;
+const webSignoutKey = "coach-web-signed-out";
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
-
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+async function getNativeRefresh() {
+  try { return (await SecureStoragePlugin.get({key: secretKey})).value; }
+  catch { return null; }
+}
+async function storeSession(data) {
+  if (native) await SecureStoragePlugin.set({key:secretKey,value:data.refresh_token});
+  accessToken = data.access_token;
+  return data.user;
+}
+export async function refreshSession() {
+  if (configError) throw new Error(configError);
+  if (!native && localStorage.getItem(webSignoutKey)) throw new Error("Sign in required");
+  if (!refreshTask) refreshTask = (async () => {
+    const token = native ? await getNativeRefresh() : null;
+    if (native && !token) throw new Error("Sign in required");
+    const {data} = await authApi.post("/auth/refresh", native ? {refresh_token:token} : {});
+    return storeSession(data);
+  })().finally(() => {refreshTask=null;});
+  return refreshTask;
+}
+export async function signIn(credentials) {
+  if (configError) throw new Error(configError);
+  const user = await storeSession((await authApi.post("/auth/login",credentials,{params:{native}})).data);
+  if(!native)localStorage.removeItem(webSignoutKey);
+  return user;
+}
+export async function signUp(data) {
+  if (configError) throw new Error(configError);
+  return (await authApi.post("/auth/register",data)).data;
+}
+export async function signOut() {
+  const raw = native ? await getNativeRefresh() : null;
+  try { await authApi.post("/auth/logout",raw ? {refresh_token:raw} : {}); }
+  finally {
+    accessToken=null;
+    if(!native)localStorage.setItem(webSignoutKey,"true");
+    if (native) await SecureStoragePlugin.remove({key:secretKey}).catch(()=>{});
   }
-
+}
+export function errorMessage(err) {
+  const detail=err?.response?.data?.detail;
+  if (Array.isArray(detail)) return detail.map(e=>e.msg).join(" ");
+  return typeof detail==="string" ? detail : err?.message || "Something went wrong. Try again.";
+}
+api.interceptors.request.use(config=>{
+  if(configError) throw new Error(configError);
+  if(accessToken) config.headers.Authorization="Bearer "+accessToken;
   return config;
 });
-
+api.interceptors.response.use(r=>r,async err=>{
+  if(err.response?.status===401 && err.config && !err.config._retried){
+    err.config._retried=true;
+    try{
+      await refreshSession();
+      return api(err.config);
+    } catch {
+      accessToken=null;
+      window.dispatchEvent(new Event("coach:signout"));
+    }
+  }
+  throw err;
+});
 export default api;
+
+export function configureNativeServer(value) {
+  const parsed=new URL(value);
+  if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.search||parsed.hash)throw new Error("Enter a trusted HTTPS API URL with no credentials, query or fragment.");
+  localStorage.setItem("coach-api-url",parsed.href.replace(/\/$/,""));
+  window.location.reload();
+}
+export async function resetNativeServer() {
+  try { await signOut(); } catch {}
+  localStorage.removeItem("coach-api-url");
+  window.location.reload();
+}

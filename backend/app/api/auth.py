@@ -1,115 +1,135 @@
-from fastapi import APIRouter, Depends, HTTPException
+from datetime import timedelta, timezone
+from hashlib import sha256
+import secrets
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-
-from app.database.dependencies import get_db
+from app.core.config import settings
+from app.core.rate_limit import enforce
+from app.database.db import get_db
+from app.models.coach import RefreshToken, CoachResume, CoachSession, CoachTurn, now
 from app.models.user import User
-from app.models.user_schema import UserCreate, UserLogin
-
-from app.utils.security import hash_password, verify_password
-from app.utils.jwt_handler import create_access_token
 from app.utils.auth_dependency import get_current_user
+from app.utils.jwt_handler import create_access_token
+from app.utils.security import hash_password, verify_password
 
 router = APIRouter()
+COOKIE = "coach_refresh"
 
+class Credentials(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=1, max_length=72)
+    @field_validator("email")
+    @classmethod
+    def email_valid(cls, v):
+        v = v.strip()
+        if "@" not in v or not all(v.split("@", 1)):
+            raise ValueError("Enter a valid email.")
+        return v.lower()
+    @field_validator("password")
+    @classmethod
+    def password_bytes(cls, v):
+        if len(v.encode()) > 72:
+            raise ValueError("Password exceeds 72 bytes.")
+        return v
 
-# ==========================
-# Register
-# ==========================
-@router.post("/register")
-def register(
-    user: UserCreate,
-    db: Session = Depends(get_db)
-):
+class Registration(Credentials):
+    name: str = Field(min_length=1, max_length=100)
+    @field_validator("password")
+    @classmethod
+    def strong_password(cls, v):
+        if len(v) < 10:
+            raise ValueError("Use at least 10 characters.")
+        return v
 
-    existing_user = (
-        db.query(User)
-        .filter(User.email == user.email)
-        .first()
-    )
+class RefreshBody(BaseModel):
+    refresh_token: str | None = Field(default=None, max_length=200)
 
-    if existing_user:
-        raise HTTPException(
-            status_code=400,
-            detail="Email already registered."
-        )
+def public_user(user):
+    return {"id": user.id, "email": user.email, "name": user.name, "created_at": user.created_at}
 
-    new_user = User(
-        name=user.name,
-        email=user.email,
-        password_hash=hash_password(user.password)
-    )
+def digest(raw):
+    return sha256(raw.encode()).hexdigest()
 
-    db.add(new_user)
+def origin_check(request):
+    origin = request.headers.get("origin")
+    if origin and origin not in settings().origins and origin != str(request.base_url).rstrip("/"):
+        raise HTTPException(403, "Origin not allowed")
+
+def issue(db, user, response, native=False):
+    raw = secrets.token_urlsafe(48)
+    db.add(RefreshToken(user_id=user.id, digest=digest(raw), expires_at=now()+timedelta(days=14)))
     db.commit()
-    db.refresh(new_user)
+    result = {"access_token": create_access_token(user.id), "token_type": "bearer", "user": public_user(user)}
+    response.headers["Cache-Control"] = "no-store"
+    if native:
+        result["refresh_token"] = raw
+    else:
+        response.set_cookie(COOKIE, raw, httponly=True, secure=settings().cookie_secure, samesite="strict", max_age=14*86400, path="/")
+    return result
 
-    return {
-        "success": True,
-        "message": "Registration successful.",
-        "user": {
-            "id": new_user.id,
-            "name": new_user.name,
-            "email": new_user.email
-        }
-    }
+@router.post("/register", status_code=201)
+def register(data: Registration, request: Request, db: Session = Depends(get_db)):
+    enforce("register:"+request.client.host, 6, 300)
+    user = User(name=data.name.strip(), email=data.email, password_hash=hash_password(data.password))
+    if not user.name:
+        raise HTTPException(422, "Name is required.")
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Email already registered.")
+    return {"success": True, "user": public_user(user)}
 
-
-# ==========================
-# Login
-# ==========================
 @router.post("/login")
-def login(
-    user: UserLogin,
-    db: Session = Depends(get_db)
-):
+def login(data: Credentials, request: Request, response: Response, native: bool = False, db: Session = Depends(get_db)):
+    origin_check(request)
+    enforce("login:"+request.client.host, 12, 60)
+    user = db.scalar(select(User).where(User.email == data.email))
+    if not user or not verify_password(data.password, user.password_hash):
+        raise HTTPException(401, "Invalid email or password.")
+    return issue(db, user, response, native)
 
-    db_user = (
-        db.query(User)
-        .filter(User.email == user.email)
-        .first()
-    )
+@router.post("/refresh")
+def refresh(request: Request, response: Response, body: RefreshBody = RefreshBody(), db: Session = Depends(get_db)):
+    origin_check(request)
+    enforce("refresh:"+request.client.host, 40)
+    raw = body.refresh_token or request.cookies.get(COOKIE)
+    record = db.scalar(select(RefreshToken).where(RefreshToken.digest == digest(raw))) if raw else None
+    if not record or record.revoked or record.expires_at.replace(tzinfo=timezone.utc) <= now():
+        raise HTTPException(401, "Session expired. Sign in again.")
+    result = db.execute(update(RefreshToken).where(RefreshToken.id == record.id, RefreshToken.revoked.is_(False)).values(revoked=True))
+    if result.rowcount != 1:
+        db.rollback()
+        raise HTTPException(401, "Session already renewed.")
+    user = db.get(User, record.user_id)
+    if not user:
+        raise HTTPException(401, "Session expired.")
+    return issue(db, user, response, bool(body.refresh_token))
 
-    if not db_user:
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid email or password."
-        )
+@router.post("/logout")
+def logout(request: Request, response: Response, body: RefreshBody = RefreshBody(), db: Session = Depends(get_db)):
+    origin_check(request)
+    raw = body.refresh_token or request.cookies.get(COOKIE)
+    if raw:
+        db.execute(update(RefreshToken).where(RefreshToken.digest == digest(raw)).values(revoked=True))
+        db.commit()
+    response.delete_cookie(COOKIE, path="/", secure=settings().cookie_secure, httponly=True, samesite="strict")
+    return {"success": True}
 
-    if not verify_password(
-        user.password,
-        db_user.password_hash
-    ):
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid email or password."
-        )
-
-    token = create_access_token(
-        {
-            "sub": db_user.email
-        }
-    )
-
-    return {
-        "success": True,
-        "access_token": token,
-        "token_type": "bearer",
-        "user": {
-            "id": db_user.id,
-            "name": db_user.name,
-            "email": db_user.email
-        }
-    }
-
-
-# ==========================
-# Current Logged-in User
-# ==========================
 @router.get("/me")
-def get_me(
-    current_user=Depends(get_current_user)
-):
-    return {
-        "success": True,
-        "user": current_user
-    }
+@router.get("/profile")
+def me(user: User = Depends(get_current_user)):
+    return public_user(user)
+
+@router.delete("/practice-data")
+def delete_practice_data(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    ids = select(CoachSession.id).where(CoachSession.user_id == user.id)
+    db.query(CoachTurn).filter(CoachTurn.session_id.in_(ids)).delete(synchronize_session=False)
+    db.query(CoachSession).filter_by(user_id=user.id).delete()
+    db.query(CoachResume).filter_by(user_id=user.id).delete()
+    db.commit()
+    return {"success": True}
