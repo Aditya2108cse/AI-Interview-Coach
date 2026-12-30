@@ -84,6 +84,9 @@ jobs:
           path: frontend/test-results
   android:
     runs-on: ubuntu-latest
+    env:
+      # Public, isolated demonstration backend. Never embed server credentials.
+      VITE_NATIVE_API_URL: https://ai-interview-coach-mobile.vercel.app/api
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

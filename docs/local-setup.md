@@ -137,6 +137,7 @@ Windows (PowerShell), from the project root:
 ```powershell
 cd frontend
 $env:ONNXRUNTIME_NODE_INSTALL_CUDA="skip"
+$env:VITE_NATIVE_API_URL="https://ai-interview-coach-mobile.vercel.app/api"
 npm ci
 npm run android:sync
 cd android
@@ -149,14 +150,20 @@ Linux/macOS:
 ```bash
 cd frontend
 ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci
-npm run android:debug
+VITE_NATIVE_API_URL=https://ai-interview-coach-mobile.vercel.app/api npm run android:debug
 cd android
 ./gradlew testDebugUnitTest
 ```
 
 APK: `frontend/android/app/build/outputs/apk/debug/app-debug.apk`.
 
-Install the debug APK on a compatible phone. A configured public HTTPS default
+Install the debug APK on a compatible phone. The CI artifact has a preconfigured
+public demo API: `https://ai-interview-coach-mobile.vercel.app/api`. Register a
+new demo account; hosted and offline environments do not share their data.
+If an earlier installation retained a different server, select **Change API
+server → Connect to default server**. A debug build from another signing key
+may require a fresh installation; back up local study progress before removing
+an older app. A configured public HTTPS default
 server opens the app directly; otherwise enter the trusted backend URL ending
 in `/api`. The setup screen checks database readiness and the current account
 recovery endpoint before storing the URL, without sending login credentials. The backend needs to allow the Android

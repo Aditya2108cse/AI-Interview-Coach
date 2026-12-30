@@ -6,13 +6,14 @@ A full-stack interview preparation platform for students, freshers and job seeke
 Practice role-specific questions, improve your answers, analyze resumes against job
 descriptions, and track your progress on the web or Android.
 
-[Live review preview](https://ai-interview-coach-preview-mu1k0rw2o-aditya2108cses-projects.vercel.app) ·
+[Public mobile demo](https://ai-interview-coach-mobile.vercel.app) ·
+[Protected review preview](https://ai-interview-coach-preview-mu1k0rw2o-aditya2108cses-projects.vercel.app) ·
 [Setup guide](docs/local-setup.md) · [Architecture](docs/architecture.md) ·
 [Deployment guide](docs/deployment.md)
 
 > **Development status:** The latest features are on `feature/ui-ai-upgrade`.
-> The preview is protected and uses a separate test database. Production and
-> `main` remain unchanged pending review.
+> The public demo uses a fresh, isolated database; the protected review preview,
+> original production site and `main` remain unchanged pending review.
 
 ---
 
@@ -125,6 +126,7 @@ and the required Android SDK/build tools. With the frontend dependencies install
 
 ```powershell
 cd frontend
+$env:VITE_NATIVE_API_URL="https://ai-interview-coach-mobile.vercel.app/api"
 npm run android:sync
 cd android
 .\gradlew.bat assembleDebug
@@ -132,8 +134,13 @@ cd android
 
 The debug APK is generated at
 `frontend/android/app/build/outputs/apk/debug/app-debug.apk`.
-On Android (API 26+), use the configured default server or enter a trusted, reachable HTTPS backend address ending
-in `/api`. A local laptop's `localhost` is not the phone's backend. Protected
+The CI debug APK preconfigures the public demo's HTTPS API:
+`https://ai-interview-coach-mobile.vercel.app/api`. On a fresh installation
+(Android API 26+), open the app and register a new demo account. Accounts from
+the original site or review preview are not copied. Existing users who selected
+a different server can use **Change API server → Connect to default server**.
+For a custom backend, enter a trusted, reachable HTTPS API address ending in
+`/api`. A local laptop's `localhost` is not the phone's backend. Protected
 web previews may only be usable from a signed-in browser. The app verifies
 server readiness and compatibility before saving a manually entered address.
 

@@ -56,3 +56,37 @@ def test_vercel_config(monkeypatch):
     assert cfg.production and cfg.cookie_secure
     assert set(cfg.origins) == {"https://localhost", "https://coach.vercel.app",
                                 "https://coach-preview.vercel.app", "https://coach-git-feature.vercel.app"}
+
+
+def test_mobile_demo_database_guard(monkeypatch):
+    import importlib.util
+    from pathlib import Path
+    import pytest
+
+    spec = importlib.util.spec_from_file_location(
+        "vercel_build", Path(__file__).resolve().parents[2] / "scripts" / "vercel_build.py"
+    )
+    build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build)
+    env = {
+        "COACH_DEPLOYMENT_PROFILE": "mobile-demo",
+        "VERCEL_ENV": "production",
+        "DATABASE_URL": "postgresql://app:dummy@demo-pooler.example.test/coach_mobile",
+        "MIGRATION_DATABASE_URL": "postgresql://owner:dummy@demo.example.test/coach_mobile",
+    }
+    build.validate_deployment_database(env)
+    for override in (
+        {"VERCEL_ENV": "preview"},
+        {"DATABASE_URL": "postgresql://app:dummy@demo-pooler.example.test/coach_preview"},
+        {"MIGRATION_DATABASE_URL": "postgresql://owner:dummy@old.example.test/coach_mobile"},
+        {"MIGRATION_DATABASE_URL": ""},
+    ):
+        with pytest.raises(RuntimeError):
+            build.validate_deployment_database({**env, **override})
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("COACH_DEPLOYMENT_PROFILE", "mobile-demo")
+    monkeypatch.setenv("DATABASE_URL", env["DATABASE_URL"])
+    assert Settings().production
+    monkeypatch.setenv("DATABASE_URL", env["DATABASE_URL"].replace("coach_mobile", "coach_preview"))
+    with pytest.raises(RuntimeError, match="isolated"):
+        Settings()

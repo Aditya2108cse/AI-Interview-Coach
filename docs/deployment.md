@@ -11,6 +11,7 @@ Neon Free development database. Keep the development branch
 
 | Environment | Purpose |
 | --- | --- |
+| [Public mobile demo](https://ai-interview-coach-mobile.vercel.app) | Separate, publicly reachable demo with a fresh database; predefined practice. |
 | [Review preview](https://ai-interview-coach-preview-mu1k0rw2o-aditya2108cses-projects.vercel.app) | Protected review of the updated app; separate preview accounts and data. |
 | `ai-interview-coach-preview.vercel.app` | Existing production deployment; unchanged. |
 
@@ -63,6 +64,36 @@ No paid service or billing upgrade is necessary for predefined practice.
 The architecture uses REST and device speech rather than long-lived
 WebSocket/audio streaming. Free-tier limitations, uptime and AI quotas may
 change. Do not enable paid usage without approval.
+
+## Separate public mobile demo (free tier)
+
+The official Android debug artifact defaults to
+`https://ai-interview-coach-mobile.vercel.app/api`. This is a new Vercel Hobby
+project with its own Neon Free PostgreSQL project, not a protection bypass.
+Use the stable production domain **of the mobile demo only**. The review
+preview and original production project retain their existing configuration.
+
+- Neon: a fresh database named `coach_mobile`, with a dedicated migration owner
+  and limited runtime role. No records, accounts, or credentials are copied from
+  the earlier deployment. Grant the runtime role only DML on application
+  tables (`users`, `coach_refresh_tokens`, `coach_resumes`, `coach_sessions`,
+  `coach_turns`, `coach_rate_limits`) and usage of their ID sequences.
+  Review grants after introducing new application tables.
+- Vercel: set the seven production-only variables
+  `APP_ENV=production`, `COACH_DEPLOYMENT_PROFILE=mobile-demo`,
+  `GEMINI_ENABLED=false`, `CORS_ORIGINS=https://localhost,https://ai-interview-coach-mobile.vercel.app`,
+  and distinct private `DATABASE_URL` (pooled runtime), `MIGRATION_DATABASE_URL`
+  (direct owner), and `SECRET_KEY`. All secrets stay server-side. Do not copy
+  the original project's environment variables.
+- Deploy a reviewed feature-branch commit to this project's production target.
+  The build verifies the profile, database names and compute identity before
+  running migrations. Do not link this project to automatic main-branch deployment.
+- The free no-key engine works without Gemini credentials. Password recovery
+  uses saved one-time keys; email delivery requires separate sender configuration.
+- The Android CI job sets only the public URL. Users may select another trusted
+  compatible server manually. Free services can sleep or throttle at their
+  provider limits; retry on cold starts. Keep the demo for non-commercial
+  practice, and avoid uploading sensitive personal documents to it.
 
 ## Optional email recovery
 

@@ -18,6 +18,10 @@ class Settings:
                 break
         if self.production and not self.database_url.startswith("postgresql+psycopg://"):
             raise RuntimeError("Production requires a persistent PostgreSQL database.")
+        if os.getenv("COACH_DEPLOYMENT_PROFILE") == "mobile-demo" and (
+            not self.production or urlsplit(self.database_url).path != "/coach_mobile"
+        ):
+            raise RuntimeError("Mobile demo requires its isolated PostgreSQL database.")
         self.secret = os.getenv("SECRET_KEY", "")
         if len(self.secret) < 32 or self.secret == "supersecretkey123":
             raise RuntimeError("Set SECRET_KEY to a random secret of at least 32 characters.")
