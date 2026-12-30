@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import sys
+from urllib.parse import urlsplit
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,6 +19,12 @@ def main():
     shutil.copytree(FRONTEND / "dist", ROOT / "public", dirs_exist_ok=True)
     if os.getenv("VERCEL") or os.getenv("APP_ENV") == "production":
         env["APP_ENV"] = "production"
+        if os.getenv("VERCEL_ENV") == "preview":
+            # This project has a dedicated, empty preview DB. Never run preview
+            # migrations against an inherited production DSN.
+            for key in ("DATABASE_URL","MIGRATION_DATABASE_URL"):
+                if urlsplit(os.getenv(key,"")).path != "/coach_preview":
+                    raise RuntimeError("Preview requires an isolated coach_preview database.")
         if os.getenv("MIGRATION_DATABASE_URL"):
             env["DATABASE_URL"] = os.environ["MIGRATION_DATABASE_URL"]
         subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"],

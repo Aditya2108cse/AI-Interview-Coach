@@ -1,5 +1,5 @@
 from typing import Literal
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 
 class SessionCreate(BaseModel):
     role: str = Field(min_length=2, max_length=120)
@@ -12,6 +12,22 @@ class SessionCreate(BaseModel):
     max_questions: int = Field(default=5, ge=1, le=15)
     resume_id: int | None = None
     job_description: str = Field(default="", max_length=12000)
+    engine: Literal["predefined","gemini"] = "predefined"
+    automatic_fallback: bool = True
+    ai_consent: bool = False
+    subjects: list[str] = Field(default_factory=list, max_length=30)
+    company: str = Field(default="", max_length=120)
+    @model_validator(mode="after")
+    def validate_engine(self):
+        from app.services.question_bank import SUBJECTS
+        if any(subject not in SUBJECTS for subject in self.subjects):
+            raise ValueError("Choose supported subjects from the question bank.")
+        self.subjects = list(dict.fromkeys(self.subjects))
+        if self.engine == "gemini" and not self.ai_consent:
+            raise ValueError("Consent is required for Gemini processing.")
+        if self.engine == "predefined" and self.language != "English":
+            raise ValueError("The curated question bank currently supports English only.")
+        return self
     @field_validator("role")
     @classmethod
     def strip_role(cls, value):
@@ -21,13 +37,16 @@ class SessionCreate(BaseModel):
 
 class AnswerRequest(BaseModel):
     turn_id: int
-    answer: str = Field(min_length=1, max_length=10000)
-    @field_validator("answer")
-    @classmethod
-    def nonblank(cls, value):
-        if not value.strip():
-            raise ValueError("Enter an answer.")
-        return value.strip()
+    answer: str = Field(default="", max_length=10000)
+    skip: bool = False
+    @model_validator(mode="after")
+    def nonblank(self):
+        self.answer = self.answer.strip()
+        if not self.answer and not self.skip:
+            raise ValueError("Enter an answer or skip this question.")
+        if self.skip and self.answer:
+            raise ValueError("Cannot submit an answer and skip simultaneously.")
+        return self
 
 class Question(BaseModel):
     model_config = ConfigDict(extra="forbid")

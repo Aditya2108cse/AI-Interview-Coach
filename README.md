@@ -218,3 +218,11 @@ WebSocket server: device-native and browser speech APIs with HTTP requests
 provide voice interaction without persistent streaming connections. Free plan
 limits and provider quotas are subject to change. No credit card or paid
 add-on should be enabled for this deployment.
+
+### Dual-engine preview (feature/ui-ai-upgrade)
+
+Smart predefined practice is the default: no Gemini key or model download needed. Select subjects, use an optional resume and job description, and choose practice or simulation. Curated feedback is a **concept-coverage estimate**, not a correctness or hiring prediction. Gemini remains opt-in; automatic fallback saves an AI question's answer without a score if no curated rubric exists. The curated question bank is English only.
+
+Open `/offline` for the bundled question bank and local practice. In a production build, install the PWA from a compatible browser or visit it online once to cache the public app assets. Account features still require the backend. Offline answers are not synced or saved.
+
+For dev and preview migration setup, test commands, limitations and rollback, see [UI and dual-engine audit](docs/ui-ai-upgrade-audit.md). Do not deploy this feature branch to production until reviewed.

@@ -1,6 +1,6 @@
 """New isolated records. Legacy tables are preserved but not exposed."""
 from datetime import datetime, timezone
-from sqlalchemy import String, Text, Integer, Float, ForeignKey, DateTime, JSON, UniqueConstraint, Boolean
+from sqlalchemy import String, Text, Integer, Float, ForeignKey, DateTime, JSON, UniqueConstraint, Boolean, true, false
 from sqlalchemy.orm import Mapped, mapped_column
 from app.database.base import Base
 
@@ -37,6 +37,13 @@ class CoachSession(Base):
     max_questions: Mapped[int] = mapped_column(Integer)
     resume_id: Mapped[int | None] = mapped_column(ForeignKey("coach_resumes.id"), nullable=True)
     job_description: Mapped[str] = mapped_column(Text, default="")
+    engine: Mapped[str] = mapped_column(String(20), default="predefined", server_default="gemini")
+    active_engine: Mapped[str] = mapped_column(String(20), default="predefined", server_default="gemini")
+    automatic_fallback: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    ai_consent: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    subjects: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
+    company: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    engine_events: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     status: Mapped[str] = mapped_column(String(20), default="active")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     remaining_seconds: Mapped[int] = mapped_column(Integer)
@@ -50,6 +57,12 @@ class CoachTurn(Base):
     session_id: Mapped[int] = mapped_column(ForeignKey("coach_sessions.id"), index=True)
     position: Mapped[int] = mapped_column(Integer)
     question: Mapped[str] = mapped_column(Text)
+    question_key: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    subject: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    engine: Mapped[str] = mapped_column(String(20), default="predefined", server_default="gemini")
+    evaluation_method: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    skipped: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    unscored_reason: Mapped[str | None] = mapped_column(String(250), nullable=True)
     answer: Mapped[str | None] = mapped_column(Text, nullable=True)
     evaluation: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     score: Mapped[float | None] = mapped_column(Float, nullable=True)

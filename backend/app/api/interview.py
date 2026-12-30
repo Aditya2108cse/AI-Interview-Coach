@@ -8,7 +8,9 @@ from app.database.db import get_db
 from app.models.coach import CoachSession, CoachTurn, CoachResume, now
 from app.models.user import User
 from app.schemas.interview import SessionCreate, AnswerRequest
-from app.services import interview_engine
+from app.services import interview_engine, predefined
+from app.services.question_bank import BANK, BY_ID, SUBJECTS
+from app.core.config import settings
 from app.utils.auth_dependency import get_current_user
 
 router = APIRouter()
@@ -28,21 +30,25 @@ def remaining(session):
     return session.remaining_seconds
 
 def context(db, session, records):
-    data = {key: getattr(session, key) for key in ("role","kind","level","difficulty","language","mode","job_description")}
+    data = {key: getattr(session, key) for key in ("role","kind","level","difficulty","language","mode","job_description","subjects","company")}
     resume = db.get(CoachResume, session.resume_id) if session.resume_id else None
     data["resume"] = resume.text[:18000] if resume and resume.user_id == session.user_id else ""
-    data["history"] = [{"question": t.question, "answer": t.answer[:3000], "score": t.score} for t in records if t.answer is not None][-10:]
+    data["history"] = [{"question": t.question, "answer": t.answer[:3000], "score": t.score} for t in records if t.answer is not None and not t.skipped][-10:]
     return data
 
 def summary(session, records, include_turns=True):
     scores = [t.score for t in records if t.score is not None]
     show = session.mode == "practice" or session.status == "completed"
-    data = {key: getattr(session,key) for key in ("id","role","kind","level","difficulty","language","mode","duration","max_questions","status","created_at","ended_at")}
-    data.update({"remaining_seconds": remaining(session), "answered": sum(t.answer is not None for t in records),
+    data = {key: getattr(session,key) for key in ("id","role","kind","level","difficulty","language","mode","duration","max_questions","status","created_at","ended_at","engine","active_engine","automatic_fallback","subjects","company","engine_events")}
+    data.update({"remaining_seconds": remaining(session), "answered": sum(t.answer is not None and not t.skipped for t in records), "skipped":sum(t.skipped for t in records), "evaluated":len(scores) if show else None,
                  "average_score": round(sum(scores)/len(scores),2) if scores and show else None})
     if include_turns:
         data["turns"] = [{"id":t.id,"position":t.position,"question":t.question,"answer":t.answer,
-                          "evaluation":t.evaluation if show else None,"score":t.score if show else None} for t in records]
+                          "evaluation":t.evaluation if show else None,"score":t.score if show else None,
+                          "engine":t.engine,"subject":t.subject,"skipped":t.skipped,
+                          "evaluation_method":(t.evaluation_method or ("gemini" if t.evaluation else None)) if show else None,
+                          "unscored_reason":t.unscored_reason if show else None,
+                          "hint":BY_ID[t.question_key].hint if session.mode=="practice" and t.question_key in BY_ID and t.answer is None else None} for t in records]
     return data
 
 def finish_if_expired(db, session):
@@ -51,17 +57,51 @@ def finish_if_expired(db, session):
         db.commit()
         db.refresh(session)
 
+@router.get("/capabilities")
+def capabilities(user: User = Depends(get_current_user)):
+    return {"default_engine":"predefined","gemini_configured":bool(settings().gemini_key),
+            "predefined_languages":["English"],"subjects":[{"name":subject,"count":sum(q.subject==subject for q in BANK)} for subject in SUBJECTS],
+            "bank_size":len(BANK)}
+
+def event(session, reason):
+    return [*(session.engine_events or []), {"from":session.active_engine,"to":"predefined",
+            "reason":reason,"at":now().isoformat()}]
+
+def make_turn(session_id, position, item=None, question=None):
+    if item:
+        return CoachTurn(session_id=session_id,position=position,question=item.question,
+                         question_key=item.id,subject=item.subject,engine="predefined")
+    return CoachTurn(session_id=session_id,position=position,question=question.question,engine="gemini")
+
+def fallback_error(exc):
+    return exc.status_code in (429,502,503,504)
+
 @router.post("/sessions", status_code=201)
 def start(data: SessionCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    enforce(f"ai:{user.id}", 20)
+    enforce(f"interview-start:{user.id}",30)
     if data.resume_id and not db.scalar(select(CoachResume).where(CoachResume.id == data.resume_id, CoachResume.user_id == user.id)):
         raise HTTPException(404, "Resume not found.")
-    session = CoachSession(user_id=user.id, **data.model_dump(), status="active", remaining_seconds=data.duration*60, active_since=None)
-    question = interview_engine.first_question(context(db, session, []))
+    session = CoachSession(user_id=user.id, **data.model_dump(), active_engine=data.engine, engine_events=[],
+                           status="active", remaining_seconds=data.duration*60, active_since=None)
+    ctx=context(db,session,[])
+    item=question=None
+    if data.engine=="gemini":
+        try:
+            enforce(f"ai:{user.id}",20)
+            question=interview_engine.first_question(ctx)
+        except HTTPException as exc:
+            if not data.automatic_fallback or not fallback_error(exc): raise
+            session.engine_events=event(session,"Gemini unavailable; continuing with the English curated bank.")
+            session.active_engine="predefined"
+    if session.active_engine=="predefined":
+        pool=predefined.candidates(ctx,[])
+        if not pool: raise HTTPException(422,"No curated questions match the selected subjects.")
+        session.max_questions=min(session.max_questions,len(pool))
+        item=predefined.choose(ctx,[])
     session.active_since = now()
     db.add(session)
     db.flush()
-    db.add(CoachTurn(session_id=session.id, position=1, question=question.question))
+    db.add(make_turn(session.id,1,item,question))
     db.commit()
     return summary(session, turns(db, session.id))
 
@@ -80,46 +120,103 @@ def get_session(sid: int, db: Session = Depends(get_db), user: User = Depends(ge
 
 @router.post("/sessions/{sid}/answers")
 def answer(sid: int, data: AnswerRequest, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    enforce(f"ai:{user.id}", 20)
-    session = owned(db,user,sid)
+    enforce(f"interview-answer:{user.id}",120)
+    session=owned(db,user,sid)
     finish_if_expired(db,session)
-    records = turns(db,sid)
-    current = records[-1] if records else None
-    if session.status != "active" or not current or current.id != data.turn_id or current.answer is not None:
-        raise HTTPException(409, "This question is no longer active. Refresh your session.")
-    active_since = session.active_since
-    final = current.position >= session.max_questions
-    step = interview_engine.interview_step(context(db,session,records),current.question,data.answer,final)
-    previous = {t.question.strip().casefold() for t in records}
-    if not final and step.next_question.question.strip().casefold() in previous:
-        raise HTTPException(502, "AI repeated a question. Please retry.")
-    # Claim this session/turn atomically after the slower model call. A concurrent
-    # pause/end/answer cannot silently write a second answer.
+    records=turns(db,sid)
+    current=records[-1] if records else None
+    if session.status!="active" or not current or current.id!=data.turn_id or current.answer is not None:
+        raise HTTPException(409,"This question is no longer active. Refresh your session.")
+    active_since=session.active_since
+    engine=session.active_engine
+    ctx=context(db,session,records)
+    final=current.position>=session.max_questions
+    item=BY_ID.get(current.question_key)
+    evaluation=question=next_item=reason=None
+    method="skipped" if data.skip else None
+    events = session.engine_events or []
+    if not data.skip and item:
+        evaluation=predefined.evaluate(item,data.answer)
+        method="predefined"
+    elif not data.skip and engine=="gemini":
+        try:
+            enforce(f"ai:{user.id}",20)
+            step=interview_engine.interview_step(ctx,current.question,data.answer,final)
+            previous={t.question.strip().casefold() for t in records}
+            if not final and (not step.next_question or step.next_question.question.strip().casefold() in previous):
+                raise HTTPException(502,"AI repeated a question. Please retry.")
+            evaluation=step.evaluation
+            question=step.next_question
+            method="gemini"
+        except HTTPException as exc:
+            if not session.automatic_fallback or not fallback_error(exc): raise
+            events=event(session,"Gemini unavailable; subsequent questions use the English curated bank.")
+            engine="predefined"
+    if data.skip and engine=="gemini" and not final:
+        try:
+            enforce(f"ai:{user.id}",20)
+            question=interview_engine.first_question({**ctx,"skipped_questions":[current.question],"previous_questions":[t.question for t in records]})
+            if question.question.casefold().strip() in {t.question.casefold().strip() for t in records}:
+                raise HTTPException(502,"AI repeated a question. Please retry.")
+        except HTTPException as exc:
+            if not session.automatic_fallback or not fallback_error(exc): raise
+            events=event(session,"Gemini unavailable; subsequent questions use the English curated bank.")
+            engine="predefined"
+    if not data.skip and evaluation is None:
+        method="unscored"
+        reason="Saved without a score: this AI-generated question has no curated reference rubric."
+    score=interview_engine.compute_score(evaluation,session.kind) if evaluation else None
+    if not final and engine=="predefined":
+        next_item=predefined.choose(ctx,records,score,item)
+        if next_item is None: final=True
+    # Compare-and-swap protects against concurrent pause, answer, and engine switch.
+    original_engine=session.active_engine
+    position=current.position
     db.expire_all()
-    session = owned(db,user,sid)
-    if session.status != "active" or session.active_since != active_since:
-        raise HTTPException(409, "Interview status changed. Refresh the session.")
-    seconds = remaining(session)
-    result = db.execute(update(CoachSession).where(CoachSession.id==sid,CoachSession.status=="active",CoachSession.active_since==session.active_since).values(remaining_seconds=seconds,active_since=now()))
-    if result.rowcount != 1:
+    session=owned(db,user,sid)
+    if session.status!="active" or session.active_since!=active_since or session.active_engine!=original_engine:
+        raise HTTPException(409,"Interview status changed. Refresh the session.")
+    seconds=remaining(session)
+    result=db.execute(update(CoachSession).where(CoachSession.id==sid,CoachSession.status=="active",
+        CoachSession.active_since==session.active_since,CoachSession.active_engine==original_engine).values(
+        remaining_seconds=seconds,active_since=now(),active_engine=engine,engine_events=events))
+    if result.rowcount!=1:
         db.rollback()
         raise HTTPException(409,"Interview changed. Refresh the session.")
-    score = interview_engine.compute_score(step.evaluation,session.kind)
-    result = db.execute(update(CoachTurn).where(CoachTurn.id==data.turn_id,CoachTurn.session_id==sid,CoachTurn.answer.is_(None)).values(answer=data.answer,evaluation=step.evaluation.model_dump(),score=score))
-    if result.rowcount != 1:
+    result=db.execute(update(CoachTurn).where(CoachTurn.id==data.turn_id,CoachTurn.session_id==sid,CoachTurn.answer.is_(None)).values(
+        answer=data.answer,evaluation=evaluation.model_dump() if evaluation else None,score=score,
+        evaluation_method=method,skipped=data.skip,unscored_reason=reason))
+    if result.rowcount!=1:
         db.rollback()
         raise HTTPException(409,"Answer already recorded.")
-    if final or seconds <= 0:
+    if final or seconds<=0:
         session.status="completed"
         session.ended_at=now()
         session.active_since=None
     else:
-        db.add(CoachTurn(session_id=sid,position=current.position+1,question=step.next_question.question))
-    try:
-        db.commit()
+        db.add(make_turn(sid,position+1,next_item,question))
+    try: db.commit()
     except IntegrityError:
         db.rollback()
         raise HTTPException(409,"Answer already recorded.")
+    db.expire_all()
+    return summary(owned(db,user,sid),turns(db,sid))
+
+@router.post("/sessions/{sid}/engine")
+def switch_engine(sid: int, db: Session=Depends(get_db), user: User=Depends(get_current_user)):
+    session=owned(db,user,sid)
+    finish_if_expired(db,session)
+    if session.status not in ("active","paused"):
+        raise HTTPException(409,"This interview is completed.")
+    if session.active_engine=="predefined":
+        return summary(session,turns(db,sid))
+    result=db.execute(update(CoachSession).where(CoachSession.id==sid,CoachSession.active_engine=="gemini",
+        CoachSession.status==session.status,CoachSession.active_since==session.active_since).values(
+        active_engine="predefined",engine_events=event(session,"You switched to the English curated bank.")))
+    if result.rowcount!=1:
+        db.rollback()
+        raise HTTPException(409,"Session changed. Refresh it.")
+    db.commit()
     db.expire_all()
     return summary(owned(db,user,sid),turns(db,sid))
 
