@@ -39,6 +39,8 @@ class CoachSession(Base):
     job_description: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(20), default="active")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    remaining_seconds: Mapped[int] = mapped_column(Integer)
+    active_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 class CoachTurn(Base):

@@ -10,3 +10,8 @@ app.include_router(auth_router, prefix="/auth", tags=["Authentication"])
 @app.get("/")
 def health():
     return {"status": "running", "version": "2.0.0"}
+
+from app.api.interview import router as interview_router
+from app.api.resume import router as resume_router
+app.include_router(interview_router, prefix="/interview", tags=["Interviews"])
+app.include_router(resume_router, prefix="/resume", tags=["Resumes"])
