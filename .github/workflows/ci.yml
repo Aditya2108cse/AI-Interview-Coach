@@ -31,6 +31,8 @@ jobs:
           python -c 'import tomllib; print("\n".join(tomllib.load(open("pyproject.toml", "rb"))["project"]["dependencies"]))' > /tmp/coach-runtime-requirements.txt
           python -m venv /tmp/coach-runtime
           /tmp/coach-runtime/bin/python -m pip install -r /tmp/coach-runtime-requirements.txt
+          # Production builds populate this directory; the import check only needs it to exist.
+          mkdir -p frontend/dist
           /tmp/coach-runtime/bin/python -c 'import server; assert server.app'
       - run: pip install -r requirements-dev.txt
       - run: pytest -q tests
