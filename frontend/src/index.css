@@ -105,3 +105,21 @@ body{transition:background-color .2s,color .2s}
 .device-controls{display:flex;flex-wrap:wrap;gap:8px}.device-controls button{flex:1;min-width:130px;padding:9px 10px;min-height:44px;font-size:.83rem;justify-content:center}.device-privacy,.mic-test small,.speech-options small{color:var(--muted);line-height:1.5}.device-error{font-size:.84rem;color:var(--danger,#b42318);margin:0}.mic-test{padding:10px;border:1px solid var(--border);border-radius:10px}.mic-test label{display:grid;gap:6px;font-size:.84rem;font-weight:600}.mic-test meter{width:100%;height:16px}
 .speech-options{display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}.speech-options label{display:grid;gap:6px}.speech-options>.btn{justify-self:start}.voice-status{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;font-size:.85rem}
 @media(max-width:700px){.interview-stage{grid-template-columns:1fr}.interviewer-tile{min-height:140px;padding:12px;flex-direction:row;flex-wrap:wrap;gap:10px}.interviewer-tile .orb{width:76px;height:76px}.interviewer-tile .interview-orb{padding:8px}.interviewer-tile .wave-bars{transform:scale(.6)}.camera-frame{aspect-ratio:16/9}.device-controls button{min-width:120px}.interviewer-tile small{font-size:.78rem}}
+
+/* Password visibility and recovery */
+.password-field{display:grid;gap:6px;min-width:0}
+.password-field>label{font-weight:600}
+.password-input{position:relative;min-width:0}
+.password-input input{width:100%;padding-right:56px}
+.password-toggle{position:absolute;right:5px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--muted);cursor:pointer}
+.password-toggle:hover,.password-toggle:focus-visible{background:var(--bg);color:var(--ink)}
+.password-toggle svg{font-size:20px}
+.forgot-link{justify-self:end;text-decoration:underline;text-underline-offset:4px;font-weight:600;font-size:.9rem}
+.recovery-link{margin-top:16px}
+.voice-settings{margin-top:12px;border-top:1px solid var(--border);padding-top:10px}
+.voice-settings summary{cursor:pointer;font-weight:600;padding:8px 0}
+.voice-settings .voice-controls{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));margin:8px 0}
+.voice-settings label{display:grid;gap:6px;min-width:0}
+.voice-settings select{width:100%;min-width:0}
+.voice-settings input[type=range]{width:100%;padding:0;accent-color:var(--accent)}
+.voice-settings small{display:block;margin:8px 0;color:var(--muted);line-height:1.5}

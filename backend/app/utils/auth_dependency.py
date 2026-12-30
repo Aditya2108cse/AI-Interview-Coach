@@ -13,7 +13,7 @@ def get_current_user(credentials: HTTPAuthorizationCredentials | None = Depends(
         user = db.get(User, int(payload["sub"])) if payload else None
     except (ValueError, TypeError):
         user = None
-    if not user:
+    if not user or payload.get("ver", 0) != user.auth_version:
         raise HTTPException(401, "Authentication required", headers={"WWW-Authenticate": "Bearer"})
     return user
 

@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {SpeechRecognition} from "@capacitor-community/speech-recognition";
 import {TextToSpeech} from "@capacitor-community/text-to-speech";
+import {availableVoices,prepareSpeechText,readPlayback,savePlayback} from "./playback";
 import {native,errorMessage} from "./api";
 import {audioTo16k,canCapture,mediaError,microphoneConstraints,stopTracks} from "./media";
 
@@ -29,6 +30,20 @@ export function useVoice(language,setText){
  const [mode,setModeState]=useState(preferredMode),[localReady,setLocalReady]=useState(false),[progress,setProgress]=useState("");
  const phaseRef=useRef("idle"),generation=useRef(0),playGeneration=useRef(0),rec=useRef(null),worker=useRef(null),workerReady=useRef(false),request=useRef(null),timer=useRef(null),listener=useRef(null);
  const lang=langs[language]||"en-IN";
+ const [voices,setVoices]=useState([]),[playback,setPlayback]=useState(()=>readPlayback(lang,native));
+ const voiceChoices=availableVoices(voices,lang);
+ useEffect(()=>{setPlayback(readPlayback(lang,native));},[lang]);
+ useEffect(()=>{
+  let live=true;
+  const update=()=>{if(live)setVoices(window.speechSynthesis?.getVoices?.()||[]);};
+  if(native)TextToSpeech.getSupportedVoices().then(r=>{if(live)setVoices(r.voices||[]);}).catch(()=>{});
+  else{update();window.speechSynthesis?.addEventListener?.("voiceschanged",update);}
+  return()=>{live=false;window.speechSynthesis?.removeEventListener?.("voiceschanged",update);};
+ },[]);
+ function changePlayback(key,value){
+  stopSpeaking();
+  setPlayback(old=>{const next={...old,[key]:value};savePlayback(lang,native,next);return next;});
+ }
  const systemSupported=native||!!(window.SpeechRecognition||window.webkitSpeechRecognition);
  const localSupported=language==="English"&&canCapture()&&typeof MediaRecorder!=="undefined"&&typeof Worker!=="undefined"&&typeof OfflineAudioContext!=="undefined"&&typeof WebAssembly!=="undefined";
  const setPhase=value=>{phaseRef.current=value;setPhaseState(value);};
@@ -70,10 +85,15 @@ export function useVoice(language,setText){
   const version=++playGeneration.current;setSpeaking(true);
   const finish=()=>{if(playGeneration.current===version)setSpeaking(false);};
   try{
-   if(native){await TextToSpeech.speak({text,lang,rate:.95});finish();}
+   const options={text:prepareSpeechText(text,lang),lang,rate:playback.rate,volume:playback.volume,pitch:1};
+   const selected=voiceChoices.find(entry=>entry.id===playback.voice)||voiceChoices[0];
+   if(selected)options.lang=selected.lang;
+   if(native){await TextToSpeech.speak({...options,...(selected?{voice:selected.index}:{})});finish();}
    else{
     if(!window.speechSynthesis)throw new Error("Voice playback is unavailable on this browser.");
-    const utterance=new SpeechSynthesisUtterance(text);utterance.lang=lang;utterance.rate=.95;
+    const utterance=new SpeechSynthesisUtterance(options.text);
+    utterance.lang=options.lang;utterance.rate=options.rate;utterance.volume=options.volume;utterance.pitch=options.pitch;
+    if(selected)utterance.voice=selected.voice;
     utterance.onend=finish;utterance.onerror=()=>{if(playGeneration.current===version){finish();setError("Voice playback failed. Read the question on screen.");}};
     window.speechSynthesis.speak(utterance);
    }
@@ -194,5 +214,5 @@ export function useVoice(language,setText){
   const cleanup=()=>{generation.current++;playGeneration.current++;clearTimer();releaseRecording(true);detachListener();destroyWorker();window.speechSynthesis?.cancel();if(native)void TextToSpeech.stop().catch(()=>{});};
   return()=>{document.removeEventListener("visibilitychange",hide);cleanup();};
  },[]);
- return {phase,listening:phase==="listening",working:phase!=="idle",speaking,error,mode,setMode,systemSupported,localSupported,localReady,progress,prepare,listen,speak,stop,stopListening,stopSpeaking,cancelCapture};
+ return {voiceChoices,playback,changePlayback,phase,listening:phase==="listening",working:phase!=="idle",speaking,error,mode,setMode,systemSupported,localSupported,localReady,progress,prepare,listen,speak,stop,stopListening,stopSpeaking,cancelCapture};
 }

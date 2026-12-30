@@ -14,6 +14,7 @@ class RefreshToken(Base):
     digest: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+    auth_version: Mapped[int] = mapped_column(default=0, server_default='0')
 
 class CoachResume(Base):
     __tablename__ = "coach_resumes"

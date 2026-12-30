@@ -43,6 +43,25 @@ export async function signUp(data) {
   if (configError) throw new Error(configError);
   return (await authApi.post("/auth/register",data)).data;
 }
+export async function recoveryOptions() {
+  if(configError) throw new Error(configError);
+  return (await authApi.get("/auth/recovery-options")).data;
+}
+export async function requestPasswordReset(email) {
+  if(configError) throw new Error(configError);
+  return (await authApi.post("/auth/forgot-password",{email})).data;
+}
+export async function resetPassword(payload) {
+  if(configError) throw new Error(configError);
+  const {data}=await authApi.post("/auth/reset-password",payload);
+  // Password reset revoked all server sessions. Discard local credentials too.
+  if(refreshTask)await refreshTask.catch(()=>{});
+  accessToken=null;
+  if(native)await SecureStoragePlugin.remove({key:secretKey}).catch(()=>{});
+  else localStorage.setItem(webSignoutKey,"true");
+  window.dispatchEvent(new Event("coach:signout"));
+  return data;
+}
 export async function signOut() {
   const raw = native ? await getNativeRefresh() : null;
   try { await authApi.post("/auth/logout",raw ? {refresh_token:raw} : {}); }
