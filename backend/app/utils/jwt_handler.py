@@ -1,31 +1,14 @@
-from jose import jwt, JWTError
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+import jwt
+from app.core.config import settings
 
-SECRET_KEY = "supersecretkey123"
-ALGORITHM = "HS256"
-
-def create_access_token(data: dict):
-    payload = data.copy()
-
-    expire = datetime.utcnow() + timedelta(hours=24)
-
-    payload.update({"exp": expire})
-
-    return jwt.encode(
-        payload,
-        SECRET_KEY,
-        algorithm=ALGORITHM
-    )
+def create_access_token(user_id: int) -> str:
+    now = datetime.now(timezone.utc)
+    return jwt.encode({"sub": str(user_id), "iat": now, "exp": now + timedelta(minutes=15), "iss": "interview-coach", "type": "access"}, settings().secret, algorithm="HS256")
 
 def verify_token(token: str):
     try:
-        payload = jwt.decode(
-            token,
-            SECRET_KEY,
-            algorithms=[ALGORITHM]
-        )
-
-        return payload
-
-    except JWTError:
+        result = jwt.decode(token, settings().secret, algorithms=["HS256"], issuer="interview-coach", options={"require": ["sub", "exp", "iat", "iss"]})
+        return result if result.get("type") == "access" else None
+    except jwt.InvalidTokenError:
         return None
