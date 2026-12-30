@@ -1,6 +1,6 @@
 from datetime import timezone
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import select, update, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.core.rate_limit import enforce
@@ -150,9 +150,11 @@ def change_state(sid: int, action: str, db: Session = Depends(get_db), user: Use
 @router.get("/dashboard")
 def dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     entries=history(db,user)
-    complete=[s for s in entries if s["status"]=="completed"]
-    scores=[s["average_score"] for s in complete if s["average_score"] is not None]
-    resume_count=len(list(db.scalars(select(CoachResume.id).where(CoachResume.user_id==user.id))))
-    return {"interviews":len(complete),"average_score":round(sum(scores)/len(scores),2) if scores else None,
-            "highest_score":max(scores) if scores else None,"resume_count":resume_count,"recent":entries[:6],
-            "trend":[{"id":s["id"],"score":s["average_score"],"date":s["created_at"]} for s in reversed(complete[:12]) if s["average_score"] is not None]}
+    completed_count=db.scalar(select(func.count(CoachSession.id)).where(CoachSession.user_id==user.id,CoachSession.status=="completed"))
+    session_scores=select(CoachSession.id.label("id"),func.avg(CoachTurn.score).label("score")).join(CoachTurn,CoachTurn.session_id==CoachSession.id).where(CoachSession.user_id==user.id,CoachSession.status=="completed",CoachTurn.score.is_not(None)).group_by(CoachSession.id).subquery()
+    avg,best=db.execute(select(func.avg(session_scores.c.score),func.max(session_scores.c.score))).one()
+    resume_count=db.scalar(select(func.count(CoachResume.id)).where(CoachResume.user_id==user.id))
+    complete=[s for s in entries if s["status"]=="completed" and s["average_score"] is not None]
+    return {"interviews":completed_count,"average_score":round(avg,2) if avg is not None else None,
+            "highest_score":round(best,2) if best is not None else None,"resume_count":resume_count,"recent":entries[:6],
+            "trend":[{"id":s["id"],"score":s["average_score"],"date":s["created_at"]} for s in reversed(complete[:12])]}

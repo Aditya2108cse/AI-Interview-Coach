@@ -92,3 +92,20 @@ def test_zero_score_is_not_replaced(client,monkeypatch):
     monkeypatch.setattr(interview_engine,"interview_step",lambda *args:step)
     report=client.post(f"/interview/sessions/{s['id']}/answers",headers=a,json={"turn_id":s["turns"][0]["id"],"answer":"I don't know"}).json()
     assert report["average_score"]==0 and report["turns"][0]["score"]==0
+
+def test_ats_with_optional_job_description(client,monkeypatch):
+    from app.api import resume as resume_api
+    from docx import Document
+    from io import BytesIO
+    a=auth(client,"ats@example.com")
+    doc=Document()
+    doc.add_paragraph("Python project developing an API.")
+    file=BytesIO();doc.save(file)
+    upload=client.post("/resume/upload",headers=a,files={"file":("resume.docx",file.getvalue())})
+    rid=upload.json()["id"]
+    result=resume_api.Analysis(skills=["Python"],experience=[],projects=["API"],education=[],strengths=["Relevant project"],missing_keywords=["SQL"],suggestions=["Describe implementation"],match_score=75,rationale="Test fixture only")
+    monkeypatch.setattr(resume_api,"structured",lambda *args:result)
+    no_jd=client.post(f"/resume/{rid}/analyze",headers=a,json={}).json()
+    assert no_jd["match_score"] is None and no_jd["missing_keywords"]==[]
+    matched=client.post(f"/resume/{rid}/analyze",headers=a,json={"job_description":"Python and SQL"}).json()
+    assert matched["match_score"]==75 and matched["missing_keywords"]==["SQL"]

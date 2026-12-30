@@ -1,4 +1,4 @@
-package com.getcapacitor.myapp;
+package com.aditya.interviewcoach;
 
 import static org.junit.Assert.*;
 

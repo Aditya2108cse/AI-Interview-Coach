@@ -32,6 +32,11 @@ test("register, authenticate, conduct and review an interview",async({page})=>{
  expect((await download).suggestedFilename()).toMatch(/Interview-.*-report.pdf/);
  await page.getByRole("link",{name:"Learning plan",exact:true}).click();
  await expect(page.getByText("Practice explaining database choices")).toBeVisible();
+ await page.setViewportSize({width:390,height:844});
+ await expect(page.getByRole("navigation",{name:"Main navigation"})).not.toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+ await page.getByRole("button",{name:"Open navigation"}).click();
+ await expect(page.getByRole("navigation",{name:"Main navigation"})).toBeVisible();
  await page.getByRole("button",{name:"Sign out"}).click();
  await expect(page.getByRole("heading",{name:"Welcome back"})).toBeVisible();
 });

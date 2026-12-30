@@ -126,3 +126,11 @@ No legacy user data is dropped by the upgrade. Existing question/answer/resume
 ownership is unreliable because of the original guest functionality; legacy data
 is retained but quarantined pending manual ownership verification. Rotate the old
 secret. Do not merge until deployment and security review are complete.
+
+### Upgrading an existing installation
+
+Stop the old application and make a verified backup of its database. Set
+`DATABASE_URL` to the same original database (for example,
+`sqlite:///./sql_app.db` if that was your previous local database) before
+running `alembic upgrade head`. Do not point to a new database if you intend
+to keep existing accounts. New practice records use the isolated tables.
