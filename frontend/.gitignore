@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Generated from pinned npm speech runtime
+/public/speech-runtime/

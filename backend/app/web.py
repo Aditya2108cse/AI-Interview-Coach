@@ -36,7 +36,7 @@ def create_web_app(web_dir: Path) -> FastAPI:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        response.headers.setdefault("Permissions-Policy", "microphone=(self), camera=()")
+        response.headers.setdefault("Permissions-Policy", "microphone=(self), camera=(self)")
         if request.url.path.startswith("/api/"):
             response.headers.setdefault("Cache-Control", "no-store")
         return response

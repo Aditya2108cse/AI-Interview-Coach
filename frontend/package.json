@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test:e2e": "playwright test",
     "android:sync": "npm run build && cap sync android",
-    "android:debug": "npm run android:sync && cd android && ./gradlew assembleDebug"
+    "android:debug": "npm run android:sync && cd android && ./gradlew assembleDebug",
+    "predev": "node scripts/copy-speech-runtime.mjs",
+    "prebuild": "node scripts/copy-speech-runtime.mjs"
   },
   "dependencies": {
     "@capacitor-community/speech-recognition": "^9.0.0",
@@ -19,6 +21,7 @@
     "@capacitor/core": "^9.2.1",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/share": "^9.0.3",
+    "@huggingface/transformers": "3.8.1",
     "axios": "^1.18.1",
     "capacitor-secure-storage-plugin": "^0.15.0",
     "framer-motion": "^12.41.0",

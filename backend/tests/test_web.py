@@ -15,6 +15,8 @@ def test_deployed_spa_api_and_native(client, tmp_path):
         assert web.get("/api/auth/me").status_code == 401
         assert web.get("/api/auth/me").headers["cache-control"] == "no-store"
         assert web.get("/").headers["x-content-type-options"] == "nosniff"
+        assert web.get("/").headers["permissions-policy"] == "microphone=(self), camera=(self)"
+        assert web.get("/").headers["x-frame-options"] == "DENY"
         credentials = {"name": "Test", "email": "web@example.test", "password": "secure-test-password"}
         assert web.post("/api/auth/register", json=credentials).status_code == 201
         creds = {k: v for k, v in credentials.items() if k != "name"}

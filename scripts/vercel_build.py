@@ -11,7 +11,7 @@ FRONTEND = ROOT / "frontend"
 
 
 def main():
-    env = {**os.environ, "VITE_API_URL": "/api"}
+    env = {**os.environ, "VITE_API_URL": "/api", "ONNXRUNTIME_NODE_INSTALL_CUDA": "skip"}
     subprocess.run(["npm", "ci"], cwd=FRONTEND, env=env, check=True)
     subprocess.run(["npm", "run", "build"], cwd=FRONTEND, env=env, check=True)
     # Vercel serves public assets from its CDN; the function also retains the
