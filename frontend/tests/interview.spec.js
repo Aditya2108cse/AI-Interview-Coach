@@ -17,9 +17,9 @@ test("register, authenticate, conduct and review an interview",async({page})=>{
  await page.getByRole("button",{name:"Continue",exact:true}).click();
  await page.getByRole("button",{name:"Continue",exact:true}).click();
  await page.getByLabel("Search subjects").fill("SQL");
- await page.getByLabel(/SQL 3 curated questions/).check();
+ await page.getByRole("checkbox",{name:"SQL 3 curated questions"}).check();
  await page.getByRole("button",{name:"Continue",exact:true}).click();
- await page.getByLabel("Question limit").selectOption("1");
+ await page.getByRole("combobox",{name:"Question limit"}).selectOption("1");
  await page.getByRole("button",{name:"Continue",exact:true}).click();
  await page.getByRole("button",{name:"Start interview",exact:true}).click();
  await expect(page.getByText(/INTERVIEW QUESTION/)).toBeVisible();
@@ -58,7 +58,7 @@ test("responsive landing and authentication",async({page})=>{
 test("offline bank is usable without account", async({page})=>{
  await page.goto("/offline");
  await expect(page.getByRole("heading",{name:"Question bank"})).toBeVisible();
- await page.getByLabel("Subject",{exact:true}).selectOption("Java");
+ await page.getByRole("combobox",{name:"Subject",exact:true}).selectOption("Java");
  await page.getByRole("button",{name:/Practice 3 questions/}).click();
  await page.getByLabel("Your answer").fill("ArrayList preserves order, allows duplicates; HashSet guarantees uniqueness and fast membership.");
  await page.getByRole("button",{name:"Check concept coverage"}).click();
