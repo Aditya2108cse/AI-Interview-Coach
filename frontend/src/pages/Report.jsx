@@ -1,10 +1,6 @@
 import {useEffect,useState,useRef} from "react";
 import {Link,useParams} from "react-router-dom";
 import {FiDownload,FiArrowLeft,FiTarget} from "react-icons/fi";
-import {jsPDF} from "jspdf";
-import html2canvas from "html2canvas";
-import {Filesystem,Directory} from "@capacitor/filesystem";
-import {Share} from "@capacitor/share";
 import api,{native} from "../services/api";
 import {PageHead,ErrorNotice,Loading,Empty,scoreText,kindLabel,prettyDate} from "../components/UI";
 
@@ -15,15 +11,16 @@ export function EvaluationCard({turn}){
  return <div className="evaluation-card"><div className="eval-title"><h3>Question {turn.position}</h3><strong>{scoreText(turn.score)}</strong></div><p className="question-text">{turn.question}</p><div className="answer-quote"><small>Your response</small><p>{turn.answer}</p></div><div className="criteria-list">{criteria.map(([key,label])=><div className="criterion" key={key}><div><strong>{label}</strong><span>{scoreText(e[key]?.score)}</span></div><div className="progress"><div style={{width:(e[key]?.score||0)*10+"%"}}/></div><p>{e[key]?.evidence}</p></div>)}</div><div className="feedback-grid">{[["Strengths",e.strengths],["Corrections",e.corrections],["Next steps",e.suggestions]].map(([title,items])=><section className="feedback-box" key={title}><h4>{title}</h4>{items?.length?<ul>{items.map((item,i)=><li key={i}>{item}</li>)}</ul>:<p className="muted">None noted.</p>}</section>)}</div><div className="improved"><h4>Example improved answer</h4><p>{e.improved_answer}</p></div></div>
 }
 async function exportPdf(element,id){
+ const [{jsPDF},{default:html2canvas}]=await Promise.all([import("jspdf"),import("html2canvas")]);
  const blocks=Array.from(element.querySelectorAll("[data-pdf]"));
  const pdf=new jsPDF({unit:"mm",format:"a4"});
- let page=0,y=12;
+ let y=12;
  for(const block of blocks){
    const canvas=await html2canvas(block,{scale:1.5,backgroundColor:getComputedStyle(block).backgroundColor||"#ffffff",logging:false});
    const width=186,pxPerMm=canvas.width/width;
    let pixel=0;
    while(pixel<canvas.height){
-     if(y>=280){pdf.addPage();page++;y=12;}
+     if(y>=280){pdf.addPage();y=12;}
      const pixels=Math.min(canvas.height-pixel,Math.max(1,Math.floor((285-y)*pxPerMm)));
      const part=document.createElement("canvas");part.width=canvas.width;part.height=pixels;
      part.getContext("2d").drawImage(canvas,0,pixel,canvas.width,pixels,0,0,canvas.width,pixels);
@@ -33,6 +30,7 @@ async function exportPdf(element,id){
  }
  const filename="Interview-"+id+"-report.pdf";
  if(native){
+   const [{Filesystem,Directory},{Share}]=await Promise.all([import("@capacitor/filesystem"),import("@capacitor/share")]);
    const data=pdf.output("datauristring").split(",")[1];
    const file=await Filesystem.writeFile({path:filename,directory:Directory.Cache,data});
    await Share.share({title:"Interview report",files:[file.uri]});

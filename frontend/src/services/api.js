@@ -9,7 +9,9 @@ const authApi = axios.create({ baseURL: url, withCredentials: !native, timeout: 
 const api = axios.create({ baseURL: url, withCredentials: !native, timeout: 45000 });
 let accessToken = null;
 let refreshTask = null;
-const secretKey = "coach-refresh-v2";
+// Scope native tokens to the exact API origin/base so a server switch cannot leak a token.
+const secretKey = "coach-refresh-v2:" + url;
+const webSignoutKey = "coach-web-signed-out";
 
 async function getNativeRefresh() {
   try { return (await SecureStoragePlugin.get({key: secretKey})).value; }
@@ -22,6 +24,7 @@ async function storeSession(data) {
 }
 export async function refreshSession() {
   if (configError) throw new Error(configError);
+  if (!native && localStorage.getItem(webSignoutKey)) throw new Error("Sign in required");
   if (!refreshTask) refreshTask = (async () => {
     const token = native ? await getNativeRefresh() : null;
     if (native && !token) throw new Error("Sign in required");
@@ -32,7 +35,9 @@ export async function refreshSession() {
 }
 export async function signIn(credentials) {
   if (configError) throw new Error(configError);
-  return storeSession((await authApi.post("/auth/login",credentials,{params:{native}})).data);
+  const user = await storeSession((await authApi.post("/auth/login",credentials,{params:{native}})).data);
+  if(!native)localStorage.removeItem(webSignoutKey);
+  return user;
 }
 export async function signUp(data) {
   if (configError) throw new Error(configError);
@@ -43,6 +48,7 @@ export async function signOut() {
   try { await authApi.post("/auth/logout",raw ? {refresh_token:raw} : {}); }
   finally {
     accessToken=null;
+    if(!native)localStorage.setItem(webSignoutKey,"true");
     if (native) await SecureStoragePlugin.remove({key:secretKey}).catch(()=>{});
   }
 }

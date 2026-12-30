@@ -1,6 +1,7 @@
 import re
 from pathlib import PurePath
 from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -33,7 +34,7 @@ async def upload(file:UploadFile=File(...),db:Session=Depends(get_db),user:User=
     name=PurePath((file.filename or "").replace("\\","/")).name[:255]
     try:
         data=await file.read(MAX_BYTES+1)
-        content=extract(data,name)
+        content=await run_in_threadpool(extract,data,name)
     finally:
         await file.close()
     resume=CoachResume(user_id=user.id,filename=name,text=content)

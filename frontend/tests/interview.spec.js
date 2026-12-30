@@ -30,7 +30,7 @@ test("register, authenticate, conduct and review an interview",async({page})=>{
  const download=page.waitForEvent("download");
  await page.getByRole("button",{name:"Download PDF"}).click();
  expect((await download).suggestedFilename()).toMatch(/Interview-.*-report.pdf/);
- await page.getByRole("link",{name:"Learning plan"}).click();
+ await page.getByRole("link",{name:"Learning plan",exact:true}).click();
  await expect(page.getByText("Practice explaining database choices")).toBeVisible();
  await page.getByRole("button",{name:"Sign out"}).click();
  await expect(page.getByRole("heading",{name:"Welcome back"})).toBeVisible();

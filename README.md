@@ -46,7 +46,7 @@ rather than fabricated questions, analyses or scores.
 
 ## Android
 
-Use JDK 21, Android SDK Platform 37.0, Build Tools 37.0.0 and Android Studio.
+Use JDK 21, Android SDK Platform 37.0, Build Tools 36.0.0 and 37.0.0 and Android Studio.
 From the frontend directory:
 
 ```bash

@@ -67,3 +67,28 @@ def test_resume_ownership(client,monkeypatch):
     assert client.post("/resume/upload",headers=a,files={"file":("bad.pdf",b"not a pdf")}).status_code==415
     assert client.delete("/auth/practice-data",headers=a).status_code==200
     assert client.get("/resume/",headers=a).json()==[]
+
+def test_provider_failure_keeps_answer_unsubmitted(client,monkeypatch):
+    fake_model(monkeypatch)
+    a=auth(client,"fail@example.com")
+    session=client.post("/interview/sessions",headers=a,json={"role":"Engineer"}).json()
+    from fastapi import HTTPException
+    def fail(*args):
+        raise HTTPException(503,"Provider unavailable")
+    monkeypatch.setattr(interview_engine,"interview_step",fail)
+    r=client.post(f"/interview/sessions/{session['id']}/answers",headers=a,json={"turn_id":session["turns"][0]["id"],"answer":"My response"})
+    assert r.status_code==503
+    saved=client.get(f"/interview/sessions/{session['id']}",headers=a).json()
+    assert saved["answered"]==0 and saved["average_score"] is None
+    assert saved["turns"][0]["answer"] is None
+
+def test_zero_score_is_not_replaced(client,monkeypatch):
+    fake_model(monkeypatch)
+    a=auth(client,"zero@example.com")
+    s=client.post("/interview/sessions",headers=a,json={"role":"Engineer","max_questions":1}).json()
+    criterion={"score":0,"evidence":"No relevant concept."}
+    step=InterviewStep.model_validate({"evaluation":{**{k:criterion for k in interview_engine.TECHNICAL_WEIGHTS},
+        "strengths":[],"corrections":["Explain the relevant concept"],"suggestions":["Practice fundamentals"],"improved_answer":"Provide a relevant explanation."},"next_question":None})
+    monkeypatch.setattr(interview_engine,"interview_step",lambda *args:step)
+    report=client.post(f"/interview/sessions/{s['id']}/answers",headers=a,json={"turn_id":s["turns"][0]["id"],"answer":"I don't know"}).json()
+    assert report["average_score"]==0 and report["turns"][0]["score"]==0

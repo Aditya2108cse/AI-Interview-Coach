@@ -47,11 +47,9 @@ def summary(session, records, include_turns=True):
 
 def finish_if_expired(db, session):
     if session.status == "active" and remaining(session) <= 0:
-        session.status = "completed"
-        session.ended_at = now()
-        session.remaining_seconds = 0
-        session.active_since = None
+        db.execute(update(CoachSession).where(CoachSession.id == session.id, CoachSession.status == "active", CoachSession.active_since == session.active_since).values(status="completed", ended_at=now(), remaining_seconds=0, active_since=None))
         db.commit()
+        db.refresh(session)
 
 @router.post("/sessions", status_code=201)
 def start(data: SessionCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
@@ -89,6 +87,7 @@ def answer(sid: int, data: AnswerRequest, db: Session = Depends(get_db), user: U
     current = records[-1] if records else None
     if session.status != "active" or not current or current.id != data.turn_id or current.answer is not None:
         raise HTTPException(409, "This question is no longer active. Refresh your session.")
+    active_since = session.active_since
     final = current.position >= session.max_questions
     step = interview_engine.interview_step(context(db,session,records),current.question,data.answer,final)
     previous = {t.question.strip().casefold() for t in records}
@@ -98,7 +97,7 @@ def answer(sid: int, data: AnswerRequest, db: Session = Depends(get_db), user: U
     # pause/end/answer cannot silently write a second answer.
     db.expire_all()
     session = owned(db,user,sid)
-    if session.status != "active":
+    if session.status != "active" or session.active_since != active_since:
         raise HTTPException(409, "Interview status changed. Refresh the session.")
     seconds = remaining(session)
     result = db.execute(update(CoachSession).where(CoachSession.id==sid,CoachSession.status=="active",CoachSession.active_since==session.active_since).values(remaining_seconds=seconds,active_since=now()))
@@ -155,4 +154,5 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_us
     scores=[s["average_score"] for s in complete if s["average_score"] is not None]
     resume_count=len(list(db.scalars(select(CoachResume.id).where(CoachResume.user_id==user.id))))
     return {"interviews":len(complete),"average_score":round(sum(scores)/len(scores),2) if scores else None,
-            "highest_score":max(scores) if scores else None,"resume_count":resume_count,"recent":entries[:6]}
+            "highest_score":max(scores) if scores else None,"resume_count":resume_count,"recent":entries[:6],
+            "trend":[{"id":s["id"],"score":s["average_score"],"date":s["created_at"]} for s in reversed(complete[:12]) if s["average_score"] is not None]}
