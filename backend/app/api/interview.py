@@ -1,6 +1,6 @@
 from datetime import timezone
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select, update, func
+from sqlalchemy import select, update, func, case
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.core.rate_limit import enforce
@@ -40,8 +40,16 @@ def summary(session, records, include_turns=True):
     scores = [t.score for t in records if t.score is not None]
     show = session.mode == "practice" or session.status == "completed"
     data = {key: getattr(session,key) for key in ("id","role","kind","level","difficulty","language","mode","duration","max_questions","status","created_at","ended_at","engine","active_engine","automatic_fallback","subjects","company","engine_events")}
-    data.update({"remaining_seconds": remaining(session), "answered": sum(t.answer is not None and not t.skipped for t in records), "skipped":sum(t.skipped for t in records), "evaluated":len(scores) if show else None,
-                 "average_score": round(sum(scores)/len(scores),2) if scores and show else None})
+    grouped={}
+    if show:
+        for turn in records:
+            if turn.score is not None:
+                method=turn.evaluation_method or "gemini"
+                grouped.setdefault(method,[]).append(turn.score)
+    method_scores=[{"method":method,"average_score":round(sum(values)/len(values),2),"evaluated":len(values)}
+                   for method,values in grouped.items()]
+    data.update({"method_scores":method_scores,"remaining_seconds": remaining(session), "answered": sum(t.answer is not None and not t.skipped for t in records), "skipped":sum(t.skipped for t in records), "evaluated":len(scores) if show else None,
+                 "average_score": method_scores[0]["average_score"] if len(method_scores)==1 else None})
     if include_turns:
         data["turns"] = [{"id":t.id,"position":t.position,"question":t.question,"answer":t.answer,
                           "evaluation":t.evaluation if show else None,"score":t.score if show else None,
@@ -248,10 +256,25 @@ def change_state(sid: int, action: str, db: Session = Depends(get_db), user: Use
 def dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     entries=history(db,user)
     completed_count=db.scalar(select(func.count(CoachSession.id)).where(CoachSession.user_id==user.id,CoachSession.status=="completed"))
-    session_scores=select(CoachSession.id.label("id"),func.avg(CoachTurn.score).label("score")).join(CoachTurn,CoachTurn.session_id==CoachSession.id).where(CoachSession.user_id==user.id,CoachSession.status=="completed",CoachTurn.score.is_not(None)).group_by(CoachSession.id).subquery()
-    avg,best=db.execute(select(func.avg(session_scores.c.score),func.max(session_scores.c.score))).one()
+    # Calculate per-method session averages across the user's entire history.
+    # Combining lexical concept estimates with AI ratings would be misleading.
+    method=case((CoachTurn.evaluation_method.is_not(None),CoachTurn.evaluation_method),else_="gemini")
+    session_scores=select(CoachSession.id.label("id"),method.label("method"),func.avg(CoachTurn.score).label("score")).join(
+        CoachTurn,CoachTurn.session_id==CoachSession.id).where(CoachSession.user_id==user.id,CoachSession.status=="completed",
+        CoachTurn.score.is_not(None)).group_by(CoachSession.id,method).subquery()
+    rows=db.execute(select(session_scores.c.method,func.avg(session_scores.c.score),func.max(session_scores.c.score),func.count()).group_by(session_scores.c.method)).all()
+    scores_by_method={m:{"average_score":round(a,2),"highest_score":round(b,2),"sessions":count,"trend":[]} for m,a,b,count in rows}
+    for entry in reversed(entries):
+        if entry["status"]!="completed": continue
+        for result in entry["method_scores"]:
+            target=scores_by_method.get(result["method"])
+            if target is not None:
+                target["trend"].append({"id":entry["id"],"score":result["average_score"],"date":entry["created_at"]})
+    for target in scores_by_method.values():
+        target["trend"]=target["trend"][-12:]
+    # Keep the former fields for single-method callers. Never average across incompatible methods.
+    single=next(iter(scores_by_method.values())) if len(scores_by_method)==1 else {}
     resume_count=db.scalar(select(func.count(CoachResume.id)).where(CoachResume.user_id==user.id))
-    complete=[s for s in entries if s["status"]=="completed" and s["average_score"] is not None]
-    return {"interviews":completed_count,"average_score":round(avg,2) if avg is not None else None,
-            "highest_score":round(best,2) if best is not None else None,"resume_count":resume_count,"recent":entries[:6],
-            "trend":[{"id":s["id"],"score":s["average_score"],"date":s["created_at"]} for s in reversed(complete[:12])]}
+    return {"interviews":completed_count,"average_score":single.get("average_score"),
+            "highest_score":single.get("highest_score"),"resume_count":resume_count,"recent":entries[:6],
+            "trend":single.get("trend",[]),"scores_by_method":scores_by_method}

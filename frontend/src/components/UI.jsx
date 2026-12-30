@@ -8,4 +8,5 @@ export function Empty({title,description,link,label}){return <div className="emp
 export function Status({value}){return <span className={"status "+value}>{value}</span>}
 export const prettyDate=value=>value?new Date(value.endsWith?.("Z")||/[+-]\d\d:\d\d$/.test(value)?value:value+"Z").toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}):"—";
 export const scoreText=n=>typeof n==="number"?n.toFixed(1)+" / 10":"Not scored";
+export const methodLabel=method=>method==="gemini"?"Gemini":"Curated rubric";
 export const kindLabel={technical:"Technical",hr:"HR",behavioral:"Behavioral",coding:"Coding",resume:"Resume-based",role:"Role-based"};

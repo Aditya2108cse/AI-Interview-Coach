@@ -7,12 +7,12 @@ adaptive follow-ups, PDF/DOCX resume analysis, reports and learning recommendati
 
 ## Quick start (local web)
 
-**Requirements:** Python 3.12, Node 24, a Gemini API key.
+**Requirements:** Python 3.12 and Node 24. A Gemini API key is optional on the dual-engine feature branch.
 
 ```bash
 git clone https://github.com/Aditya2108cse/AI-Interview-Coach.git
 cd AI-Interview-Coach
-git switch feature/professional-interview-platform
+git switch feature/ui-ai-upgrade
 cd backend
 python -m venv .venv
 # Linux/macOS: source .venv/bin/activate
@@ -22,7 +22,7 @@ cp .env.example .env
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-Put the generated value in `SECRET_KEY` inside backend/.env. Set your
+Put the generated value in `SECRET_KEY` inside backend/.env. Optionally set your
 `GEMINI_API_KEY` and (if necessary) `GEMINI_MODEL`. Keep this file private.
 
 ```bash
@@ -223,6 +223,6 @@ add-on should be enabled for this deployment.
 
 Smart predefined practice is the default: no Gemini key or model download needed. Select subjects, use an optional resume and job description, and choose practice or simulation. Curated feedback is a **concept-coverage estimate**, not a correctness or hiring prediction. Gemini remains opt-in; automatic fallback saves an AI question's answer without a score if no curated rubric exists. The curated question bank is English only.
 
-Open `/offline` for the bundled question bank and local practice. In a production build, install the PWA from a compatible browser or visit it online once to cache the public app assets. Account features still require the backend. Offline answers are not synced or saved.
+Open `/placement` for five curated study tracks and `/offline` for 119 questions spanning 30 subjects. Filter by subject, difficulty or review status; reveal reference answers, bookmark flashcards and mark questions reviewed. Marks and bookmarks are stored only on the current device and are not account-specific. Use profile settings to clear them. The dashboard and report separate curated and Gemini scores; mixed-method sessions have no combined score. In a production build, install the PWA from a compatible browser or visit it online once to cache the public app assets. Account features still require the backend. Offline answers are not synced or saved.
 
 For dev and preview migration setup, test commands, limitations and rollback, see [UI and dual-engine audit](docs/ui-ai-upgrade-audit.md). Do not deploy this feature branch to production until reviewed.

@@ -2,9 +2,10 @@ import {useEffect,useState} from "react";
 import {NavLink,Outlet,Link,useLocation} from "react-router-dom";
 import {FiActivity,FiGrid,FiMic,FiFileText,FiClock,FiTarget,FiSettings,FiLogOut,FiMenu,FiX,FiMoon,FiSun,FiChevronRight,FiBookOpen} from "react-icons/fi";
 import {useAuth} from "../context/AuthContext";
+import {native} from "../services/api";
 
 const links=[
-  ["/dashboard","Overview",FiGrid],["/interview","Mock interviews",FiMic],["/resume","Resume & ATS",FiFileText],["/history","Interview history",FiClock],["/learning","Learning plan",FiTarget],["/offline","Question bank",FiBookOpen],["/profile","Settings",FiSettings],
+  ["/dashboard","Overview",FiGrid],["/interview","Mock interviews",FiMic],["/resume","Resume & ATS",FiFileText],["/history","Interview history",FiClock],["/learning","Learning plan",FiTarget],["/placement","Placement prep",FiTarget],["/offline","Question bank",FiBookOpen],["/profile","Settings",FiSettings],
 ];
 export function Brand(){return <Link to="/" className="brand"><span className="brand-icon"><FiActivity/></span><span>Interview<span className="brand-accent">Coach</span></span></Link>}
 export function useTheme(){
@@ -24,7 +25,7 @@ export default function Layout(){
   const {theme,toggle}=useTheme();
   const location=useLocation();
   const current=links.find(([path])=>location.pathname.startsWith(path))?.[1]||"Interview workspace";
-  return <div className="app-shell">
+  return <div className={"app-shell"+(native?" native-shell":"")}>
     {open&&<button className="mobile-overlay" aria-label="Close menu" onClick={()=>setOpen(false)}/>}
     <aside className={"sidebar "+(open?"sidebar-open":"")}>
       <div className="sidebar-brand"><Brand/><button className="icon-btn mobile-close" aria-label="Close navigation" onClick={()=>setOpen(false)}><FiX/></button></div>
@@ -34,7 +35,7 @@ export default function Layout(){
     </aside>
     <main className="main-content">
       <header className="app-top"><div className="breadcrumb"><button className="icon-btn mobile-menu" aria-label="Open navigation" onClick={()=>setOpen(true)}><FiMenu/></button><span>Workspace</span><FiChevronRight/><strong>{current}</strong></div><button className="icon-btn" aria-label={theme==="dark"?"Switch to light theme":"Switch to dark theme"} onClick={toggle}>{theme==="dark"?<FiSun/>:<FiMoon/>}</button></header>
-      <div className="page-content"><Outlet/></div>
+      <div className="page-content"><Outlet/></div><nav className="bottom-nav" aria-label="Mobile navigation">{[["/dashboard","Home",FiGrid],["/interview","Practice",FiMic],["/history","Reports",FiClock],["/profile","Profile",FiSettings]].map(([path,label,Icon])=><NavLink key={path} to={path} onClick={()=>setOpen(false)} className={({isActive})=>isActive?"active":""}><Icon/><span>{label}</span></NavLink>)}</nav>
     </main>
   </div>
 }

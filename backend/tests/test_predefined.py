@@ -19,7 +19,7 @@ def test_default_no_key_and_subject_limit(client):
     response=client.post("/interview/sessions",headers=headers,json={"role":"Python Developer","subjects":["Python"],"max_questions":15})
     assert response.status_code==201,response.text
     s=response.json()
-    assert s["active_engine"]=="predefined" and s["max_questions"]==3
+    assert s["active_engine"]=="predefined" and s["max_questions"]==sum(q.subject=="Python" for q in BANK)
     assert s["turns"][0]["subject"]=="Python"
     first=s["turns"][0]["question"]
     r=client.post(f"/interview/sessions/{s['id']}/answers",headers=headers,json={"turn_id":s["turns"][0]["id"],"answer":"I do not know."})
@@ -94,3 +94,18 @@ def test_simulation_and_unscored_skip(client):
     done=client.post(f"/interview/sessions/{s['id']}/answers",headers=a,json={"turn_id":result["turns"][1]["id"],"skip":True}).json()
     assert done["status"]=="completed" and done["evaluated"]==1
     assert done["turns"][0]["evaluation_method"]=="predefined"
+
+def test_method_analytics_separate_scores(client,monkeypatch):
+    headers=auth(client,"method-analytics@example.com")
+    fake_model(monkeypatch)
+    first=client.post("/interview/sessions",headers=headers,json={"role":"Engineer","subjects":["SQL"],"max_questions":1}).json()
+    client.post(f"/interview/sessions/{first['id']}/answers",headers=headers,json={"turn_id":first["turns"][0]["id"],"answer":"I do not know."})
+    online=client.post("/interview/sessions",headers=headers,json={"role":"Engineer","engine":"gemini","ai_consent":True,"max_questions":1}).json()
+    client.post(f"/interview/sessions/{online['id']}/answers",headers=headers,json={"turn_id":online["turns"][0]["id"],"answer":"I built a project using an API."})
+    report=client.get("/interview/dashboard",headers=headers).json()
+    assert report["average_score"] is None
+    assert report["scores_by_method"]["predefined"]["average_score"]==0
+    assert report["scores_by_method"]["gemini"]["average_score"]==7.5
+    assert report["scores_by_method"]["gemini"]["sessions"]==1
+    other=auth(client,"method-other@example.com")
+    assert client.get("/interview/dashboard",headers=other).json()["scores_by_method"]=={}

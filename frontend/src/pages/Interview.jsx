@@ -6,6 +6,7 @@ import {PageHead,ErrorNotice,Loading,Status,kindLabel,scoreText} from "../compon
 import {useVoice} from "../services/voice";
 import {EvaluationCard} from "./Report";
 import {readPreferences,readSetup,saveSetup} from "../services/preferences";
+import {getTrack} from "../services/study";
 
 const defaults={role:"Software Engineer",kind:"technical",level:"fresher",difficulty:"medium",language:"English",mode:"practice",duration:15,max_questions:5,resume_id:null,job_description:"",company:"",subjects:[],engine:"predefined",automatic_fallback:true,ai_consent:false};
 const fields=[["kind","Interview type",Object.entries(kindLabel)],["level","Experience level",[["fresher","Fresher / student"],["junior","Junior"],["mid","Mid-level"],["senior","Senior"]]],["difficulty","Difficulty",[["easy","Easy"],["medium","Medium"],["hard","Hard"]]],["language","Interview language",["English","Hindi","Odia"].map(x=>[x,x])]];
@@ -13,7 +14,7 @@ const steps=["Engine","Personalize","Subjects","Configure","Review"];
 const engineName=engine=>engine==="gemini"?"Gemini AI":"Smart predefined";
 export function InterviewSetup(){
  const [params]=useSearchParams();
- const [form,setForm]=useState(()=>({...defaults,...Object.fromEntries(Object.entries(readPreferences()).filter(([k])=>k!=="motion")),...readSetup(), ...(params.get("engine")==="gemini"?{engine:"gemini"}:params.get("engine")==="predefined"?{engine:"predefined"}:{})})),[resumes,setResumes]=useState([]),[cap,setCap]=useState(null),[error,setError]=useState(null),[busy,setBusy]=useState(false),[step,setStep]=useState(0),[search,setSearch]=useState(""),[recommended,setRecommended]=useState([]),[notice,setNotice]=useState("");
+ const [form,setForm]=useState(()=>({...defaults,...Object.fromEntries(Object.entries(readPreferences()).filter(([k])=>k!=="motion")),...readSetup(), ...(params.get("engine")==="gemini"?{engine:"gemini"}:params.get("engine")==="predefined"?{engine:"predefined"}:{}),...(getTrack(params.get("track"))?{subjects:getTrack(params.get("track")).subjects,kind:getTrack(params.get("track")).kind,role:getTrack(params.get("track")).role,engine:"predefined",language:"English",ai_consent:false}: {})})),[resumes,setResumes]=useState([]),[cap,setCap]=useState(null),[error,setError]=useState(null),[busy,setBusy]=useState(false),[step,setStep]=useState(0),[search,setSearch]=useState(""),[recommended,setRecommended]=useState([]),[notice,setNotice]=useState("");
  const navigate=useNavigate();
  const load=()=>Promise.all([api.get("/resume/"),api.get("/interview/capabilities")]).then(([r,c])=>{setResumes(r.data);setCap(c.data);}).catch(setError);
  useEffect(()=>{load();},[]);
