@@ -47,3 +47,8 @@ frontend/android/app/build/
 frontend/android/build/
 *.jks
 *.keystore
+
+frontend/test-results/
+frontend/playwright-report/
+frontend/android/.idea/
+frontend/android/app/src/main/assets/

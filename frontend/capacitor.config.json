@@ -1,0 +1,6 @@
+{
+  "appId": "com.aditya.interviewcoach",
+  "appName": "InterviewCoach",
+  "webDir": "dist",
+  "server": {"androidScheme":"https","cleartext":false}
+}

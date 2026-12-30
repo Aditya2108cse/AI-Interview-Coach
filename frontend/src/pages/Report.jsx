@@ -1,252 +1,49 @@
-import { useEffect, useState } from "react";
-import Layout from "../components/Layout";
-import api from "../services/api";
-import ScoreChart from "../components/ScoreChart";
-import downloadPDF from "../components/PDFReport";
-import { getUser } from "../services/auth";
+import {useEffect,useState,useRef} from "react";
+import {Link,useParams} from "react-router-dom";
+import {FiDownload,FiArrowLeft,FiTarget} from "react-icons/fi";
+import {jsPDF} from "jspdf";
+import html2canvas from "html2canvas";
+import {Filesystem,Directory} from "@capacitor/filesystem";
+import {Share} from "@capacitor/share";
+import api,{native} from "../services/api";
+import {PageHead,ErrorNotice,Loading,Empty,scoreText,kindLabel,prettyDate} from "../components/UI";
 
-export default function Report() {
-
-  const user = getUser();
-
-  const [report, setReport] = useState(null);
-  const [ats, setATS] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    loadReport();
-    loadATS();
-  }, []);
-
-  const loadReport = async () => {
-    try {
-      const response = await api.get("/interview/report");
-      setReport(response.data);
-    } catch (err) {
-      console.error("Report Error:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadATS = async () => {
-    try {
-      const response = await api.get("/resume/ats");
-      setATS(response.data);
-    } catch (err) {
-      console.error("ATS Error:", err);
-    }
-  };
-
-  if (loading) {
-    return (
-      <Layout>
-        <div className="flex justify-center items-center h-96">
-          <h2 className="text-3xl font-bold text-white animate-pulse">
-            Loading AI Report...
-          </h2>
-        </div>
-      </Layout>
-    );
-  }
-
-  if (!report) {
-    return (
-      <Layout>
-        <div className="text-center mt-20">
-          <h2 className="text-4xl font-bold text-red-400">
-            No Report Available
-          </h2>
-
-          <p className="text-gray-400 mt-3">
-            Complete an interview first.
-          </p>
-        </div>
-      </Layout>
-    );
-  }
-
-  const chartData =
-    report.answers?.map((item, index) => ({
-      interview: `Q${index + 1}`,
-      score: Number(item.score),
-    })) || [];
-
-  return (
-    <Layout>
-
-      {/* Header */}
-
-      <div className="flex flex-col md:flex-row justify-between items-center mb-10">
-
-        <div>
-
-          <h1 className="text-4xl font-bold text-white">
-            Performance Report
-          </h1>
-
-          <p className="text-gray-400 mt-2">
-            AI evaluation of your latest interview performance.
-          </p>
-
-        </div>
-
-        <button
-          onClick={() =>
-            downloadPDF(
-              user,
-              {
-                ...report,
-                history: report.answers || [],
-              },
-              ats
-            )
-          }
-          className="mt-6 md:mt-0 bg-green-600 hover:bg-green-700 px-6 py-3 rounded-xl font-semibold shadow-lg transition"
-        >
-          📄 Download PDF
-        </button>
-
-      </div>
-
-      {/* Statistics */}
-
-      <div className="grid md:grid-cols-4 gap-6">
-
-        <div className="bg-[#111C2D] border border-slate-700/80 rounded-2xl p-6 shadow-lg">
-          <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">Average Score</h2>
-          <h1 className="text-4xl font-extrabold mt-3 text-emerald-400">
-            {report.average || report.average_score || 0}/10
-          </h1>
-        </div>
-
-        <div className="bg-[#111C2D] border border-slate-700/80 rounded-2xl p-6 shadow-lg">
-          <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">Communication</h2>
-          <h1 className="text-4xl font-extrabold mt-3 text-blue-400">
-            {report.avg_communication || report.average || 0}/10
-          </h1>
-        </div>
-
-        <div className="bg-[#111C2D] border border-slate-700/80 rounded-2xl p-6 shadow-lg">
-          <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">Technical Depth</h2>
-          <h1 className="text-4xl font-extrabold mt-3 text-purple-400">
-            {report.avg_technical || report.average || 0}/10
-          </h1>
-        </div>
-
-        <div className="bg-[#111C2D] border border-slate-700/80 rounded-2xl p-6 shadow-lg">
-          <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">ATS Resume Score</h2>
-          <h1 className="text-4xl font-extrabold mt-3 text-yellow-400">
-            {ats?.ats_score || 0}/100
-          </h1>
-        </div>
-
-      </div>
-
-      {/* Chart */}
-
-      {chartData.length > 0 && (
-        <div className="mt-10">
-          <ScoreChart data={chartData} />
-        </div>
-      )}
-
-      {/* AI Feedback */}
-
-      <div className="bg-slate-800 rounded-xl p-8 mt-10 shadow-lg">
-
-        <h2 className="text-3xl font-bold text-white mb-6">
-          AI Feedback
-        </h2>
-
-        <pre className="whitespace-pre-wrap text-gray-300 leading-8">
-          {report.feedback || "No feedback available."}
-        </pre>
-
-      </div>
-
-      {/* ATS Suggestions */}
-
-      {ats?.suggestions?.length > 0 && (
-
-        <div className="bg-slate-800 rounded-xl p-8 mt-10 shadow-lg">
-
-          <h2 className="text-3xl font-bold text-yellow-400 mb-6">
-            ATS Suggestions
-          </h2>
-
-          <ul className="space-y-3">
-
-            {ats.suggestions.map((item, index) => (
-
-              <li
-                key={index}
-                className="bg-slate-700 rounded-lg p-4"
-              >
-                ✅ {item}
-              </li>
-
-            ))}
-
-          </ul>
-
-        </div>
-
-      )}
-
-      {/* Interview Summary */}
-
-      {report.answers?.length > 0 && (
-
-        <div className="bg-slate-800 rounded-xl p-8 mt-10 shadow-lg">
-
-          <h2 className="text-3xl font-bold mb-6 text-white">
-            Interview Summary
-          </h2>
-
-          <div className="space-y-8">
-
-            {report.answers.map((item, index) => (
-
-              <div
-                key={index}
-                className="border-b border-slate-700 pb-6"
-              >
-
-                <h3 className="text-xl font-bold text-blue-400">
-                  Question {index + 1}
-                </h3>
-
-                <p className="mt-3">
-                  <strong>Question:</strong>{" "}
-                  {item.question}
-                </p>
-
-                <p className="mt-2">
-                  <strong>Score:</strong>{" "}
-                  <span className="text-green-400 font-bold">
-                    {item.score}/10
-                  </span>
-                </p>
-
-                <p className="mt-3 font-semibold">
-                  Feedback
-                </p>
-
-                <p className="text-gray-300 mt-2 whitespace-pre-wrap">
-                  {item.feedback}
-                </p>
-
-              </div>
-
-            ))}
-
-          </div>
-
-        </div>
-
-      )}
-
-    </Layout>
-  );
+const criteria=[["accuracy","Accuracy / specificity"],["relevance","Relevance"],["clarity","Communication clarity"],["problem_solving","Problem-solving"],["structure","Answer structure"]];
+export function EvaluationCard({turn}){
+ const e=turn.evaluation;
+ if(!e)return <p className="muted">No evaluated answer for this question.</p>;
+ return <div className="evaluation-card"><div className="eval-title"><h3>Question {turn.position}</h3><strong>{scoreText(turn.score)}</strong></div><p className="question-text">{turn.question}</p><div className="answer-quote"><small>Your response</small><p>{turn.answer}</p></div><div className="criteria-list">{criteria.map(([key,label])=><div className="criterion" key={key}><div><strong>{label}</strong><span>{scoreText(e[key]?.score)}</span></div><div className="progress"><div style={{width:(e[key]?.score||0)*10+"%"}}/></div><p>{e[key]?.evidence}</p></div>)}</div><div className="feedback-grid">{[["Strengths",e.strengths],["Corrections",e.corrections],["Next steps",e.suggestions]].map(([title,items])=><section className="feedback-box" key={title}><h4>{title}</h4>{items?.length?<ul>{items.map((item,i)=><li key={i}>{item}</li>)}</ul>:<p className="muted">None noted.</p>}</section>)}</div><div className="improved"><h4>Example improved answer</h4><p>{e.improved_answer}</p></div></div>
+}
+async function exportPdf(element,id){
+ const blocks=Array.from(element.querySelectorAll("[data-pdf]"));
+ const pdf=new jsPDF({unit:"mm",format:"a4"});
+ let page=0,y=12;
+ for(const block of blocks){
+   const canvas=await html2canvas(block,{scale:1.5,backgroundColor:getComputedStyle(block).backgroundColor||"#ffffff",logging:false});
+   const width=186,pxPerMm=canvas.width/width;
+   let pixel=0;
+   while(pixel<canvas.height){
+     if(y>=280){pdf.addPage();page++;y=12;}
+     const pixels=Math.min(canvas.height-pixel,Math.max(1,Math.floor((285-y)*pxPerMm)));
+     const part=document.createElement("canvas");part.width=canvas.width;part.height=pixels;
+     part.getContext("2d").drawImage(canvas,0,pixel,canvas.width,pixels,0,0,canvas.width,pixels);
+     pdf.addImage(part.toDataURL("image/jpeg",.92),"JPEG",12,y,width,pixels/pxPerMm);
+     pixel+=pixels;y+=pixels/pxPerMm+4;
+   }
+ }
+ const filename="Interview-"+id+"-report.pdf";
+ if(native){
+   const data=pdf.output("datauristring").split(",")[1];
+   const file=await Filesystem.writeFile({path:filename,directory:Directory.Cache,data});
+   await Share.share({title:"Interview report",files:[file.uri]});
+ }else pdf.save(filename);
+}
+export default function Report(){
+ const {id}=useParams();const [session,setSession]=useState(null),[error,setError]=useState(null),[busy,setBusy]=useState(false);const content=useRef(null);
+ const load=()=>{setError(null);api.get("/interview/sessions/"+id).then(r=>setSession(r.data)).catch(setError);};useEffect(load,[id]);
+ async function download(){setBusy(true);setError(null);try{await exportPdf(content.current,id);}catch(e){setError(e);}finally{setBusy(false);}}
+ if(!session)return <><PageHead title="Interview report"/><ErrorNotice error={error} retry={load}/>{!error&&<Loading/>}</>;
+ if(session.status!=="completed")return <Empty title="Interview in progress" description="Finish the interview to review its report." link={"/interview/"+id} label="Return to interview"/>;
+ const answered=session.turns.filter(t=>t.evaluation);
+ return <><PageHead title="Interview report" subtitle={session.role+" · "+prettyDate(session.created_at)} action={<div className="header-actions"><Link className="btn secondary" to="/history"><FiArrowLeft/>History</Link><button onClick={download} className="btn primary" disabled={busy}><FiDownload/>{busy?"Preparing PDF…":"Download PDF"}</button></div>}/><ErrorNotice error={error}/><div ref={content} className="report-content"><section className="panel report-summary" data-pdf><div><small>INTERVIEW SUMMARY</small><h2>{session.role}</h2><p>{kindLabel[session.kind]} · {session.mode} · {session.level} · {prettyDate(session.created_at)}</p><p>Practice feedback only. This is not a hiring prediction.</p></div><div className="report-score"><small>Overall score</small><strong>{scoreText(session.average_score)}</strong><span>{session.answered} / {session.max_questions} answered</span></div></section>{answered.length?answered.map(t=><section className="panel" data-pdf key={t.id}><EvaluationCard turn={t}/></section>):<section className="panel" data-pdf><Empty title="No evaluated answers" description="There are no scores or AI feedback for this session."/></section>}</div><Link className="btn secondary" to="/learning"><FiTarget/>View learning plan</Link></>
 }

@@ -67,7 +67,7 @@ def issue(db, user, response, native=False):
     if native:
         result["refresh_token"] = raw
     else:
-        response.set_cookie(COOKIE, raw, httponly=True, secure=settings().cookie_secure, samesite="strict", max_age=14*86400, path="/auth")
+        response.set_cookie(COOKIE, raw, httponly=True, secure=settings().cookie_secure, samesite="strict", max_age=14*86400, path="/")
     return result
 
 @router.post("/register", status_code=201)
@@ -117,7 +117,7 @@ def logout(request: Request, response: Response, body: RefreshBody = RefreshBody
     if raw:
         db.execute(update(RefreshToken).where(RefreshToken.digest == digest(raw)).values(revoked=True))
         db.commit()
-    response.delete_cookie(COOKIE, path="/auth", secure=settings().cookie_secure, httponly=True, samesite="strict")
+    response.delete_cookie(COOKIE, path="/", secure=settings().cookie_secure, httponly=True, samesite="strict")
     return {"success": True}
 
 @router.get("/me")
