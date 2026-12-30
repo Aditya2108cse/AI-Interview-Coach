@@ -41,3 +41,16 @@ def test_render_config(monkeypatch):
     assert cfg.database_url.startswith("postgresql+psycopg://")
     assert cfg.cookie_secure
     assert cfg.origins == ["https://localhost", "https://coach.example"]
+
+
+def test_vercel_config(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_URL", "coach-preview.vercel.app")
+    monkeypatch.setenv("VERCEL_PROJECT_PRODUCTION_URL", "coach.vercel.app")
+    monkeypatch.setenv("VERCEL_BRANCH_URL", "coach-git-feature.vercel.app")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://coach:example@database:5432/coach")
+    monkeypatch.setenv("CORS_ORIGINS", "https://localhost")
+    cfg = Settings()
+    assert cfg.production and cfg.cookie_secure
+    assert set(cfg.origins) == {"https://localhost", "https://coach.vercel.app",
+                                "https://coach-preview.vercel.app", "https://coach-git-feature.vercel.app"}

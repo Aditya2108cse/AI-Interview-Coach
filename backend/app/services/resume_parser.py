@@ -4,12 +4,12 @@ import fitz
 from docx import Document
 from fastapi import HTTPException
 
-MAX_BYTES=5*1024*1024
+MAX_BYTES=4*1024*1024
 MAX_TEXT=40000
 
 def extract(data: bytes, filename: str):
     if not data or len(data)>MAX_BYTES:
-        raise HTTPException(413,"Choose a non-empty file under 5 MB.")
+        raise HTTPException(413,"Choose a non-empty file up to 4 MB.")
     lower=filename.lower()
     try:
         if lower.endswith(".pdf") and data.startswith(b"%PDF-"):

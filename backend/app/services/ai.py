@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from google import genai
 from google.genai import types
 from app.core.config import settings
+from app.core.rate_limit import enforce
 
 log = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
@@ -15,6 +16,7 @@ def structured(instruction: str, payload: dict, schema: type[T]) -> T:
     config = settings()
     if not config.gemini_key:
         raise HTTPException(503, "AI is not configured. Ask the administrator to set GEMINI_API_KEY.")
+    enforce("global:gemini", config.ai_daily_limit, 86400)
     try:
         with genai.Client(api_key=config.gemini_key, http_options=types.HttpOptions(timeout=30000)) as client:
             response = client.models.generate_content(

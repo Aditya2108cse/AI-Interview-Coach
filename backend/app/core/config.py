@@ -8,7 +8,7 @@ load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 class Settings:
     def __init__(self):
-        self.production = os.getenv("APP_ENV") == "production"
+        self.production = os.getenv("APP_ENV") == "production" or bool(os.getenv("VERCEL"))
         self.database_url = os.getenv("DATABASE_URL", "sqlite:///./coach.db")
         # Render and other managed PostgreSQL providers use a generic DSN.
         # psycopg v3 is the installed production driver.
@@ -31,10 +31,19 @@ class Settings:
             origin = parsed.scheme + "://" + parsed.netloc
             if origin not in self.origins:
                 self.origins.append(origin)
+        for var in ("VERCEL_URL", "VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_BRANCH_URL"):
+            host = os.getenv(var, "")
+            if host and host.endswith(".vercel.app") and all(c.isalnum() or c in ".-" for c in host):
+                origin = "https://" + host
+                if origin not in self.origins:
+                    self.origins.append(origin)
         if "*" in self.origins:
             raise RuntimeError("Explicit CORS origins are required.")
         self.gemini_key = os.getenv("GEMINI_API_KEY", "")
         self.gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+        self.ai_daily_limit = int(os.getenv("AI_DAILY_LIMIT", "30"))
+        if not 1 <= self.ai_daily_limit <= 10000:
+            raise RuntimeError("AI_DAILY_LIMIT must be between 1 and 10000.")
         self.cookie_secure = self.production
 
 @lru_cache

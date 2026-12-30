@@ -162,8 +162,59 @@ that same public origin with `/api` appended.
    so this value is prefilled. The public URL is not an API key.
 
 Render uses the same schema migration and models as local development.
-For this preview the app intentionally runs one Uvicorn worker because its
-in-process limiter does not coordinate across multiple processes. Production
-requires a shared limiter, verified backups, a persistent paid database or
-another durable managed database, and live model/device testing. The Docker
+PostgreSQL deployments share atomic request limits across workers. Production
+requires verified backups and live model/device testing. The Docker
 Compose deployment remains available for self-hosting.
+
+## Vercel Hobby + Neon Free (personal portfolio deployment)
+
+This is the recommended no-cost hosted option for personal, noncommercial
+practice and portfolio demos. Stay on Vercel **Hobby**, Neon **Free**, and a
+Gemini API project with billing disabled. Free quotas can pause the service;
+this configuration does not promise unlimited uptime or enterprise SLAs.
+
+1. Create a fresh **Free** Neon PostgreSQL project (Singapore when available).
+   Copy its pooled connection URL (including `sslmode=require`) and, optionally,
+   the direct connection URL for migrations. Do not use production or legacy
+   databases until you have reviewed and backed them up.
+2. In Vercel, import this GitHub repo into a personal Hobby project. Use the
+   repository root, FastAPI framework preset, Node.js 24 and Python 3.12.
+   Select `feature/professional-interview-platform` as its deployment/production
+   branch for the isolated preview; leave GitHub `main` untouched.
+3. In Vercel's project Environment Variables, set these for the target deployment:
+
+   | Variable | Configuration |
+   |---|---|
+   | `APP_ENV` | `production` |
+   | `DATABASE_URL` | Neon pooled PostgreSQL URL |
+   | `MIGRATION_DATABASE_URL` | Optional Neon direct URL (same database) |
+   | `SECRET_KEY` | Random 32+ character secret, e.g. `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+   | `GEMINI_API_KEY` | Your private key from a billing-disabled Gemini API project |
+   | `GEMINI_MODEL` | A currently supported Gemini model with free API quota |
+   | `AI_DAILY_LIMIT` | Shared global AI-call limit, default 30/day; lower to your provider allowance |
+   | `CORS_ORIGINS` | `https://localhost` (add exact origins for any custom domains) |
+
+   Never place secrets in repository files or `VITE_*` variables. Vercel injects
+   its project, deployment and branch hostnames automatically; the app allows
+   those exact HTTPS origins. The Android app uses `https://localhost`.
+   Enable Vercel's system environment variables in Project Settings.
+4. Deploy. The FastAPI build script runs `npm ci`, builds React with relative
+   `/api`, and runs Alembic upgrades with a PostgreSQL advisory lock. If database
+   setup fails, the build fails rather than serving an empty database.
+5. Verify `https://YOUR_PROJECT.vercel.app/api/healthz`, register and sign in,
+   then test a real interview and report. Resume uploads are limited to 4 MiB
+   to fit Vercel's request-body limit. Free-tier Gemini can process submitted
+   data under its applicable terms; obtain consent and avoid sensitive resumes
+   or personal information when testing. If AI is unavailable or quota is
+   reached, the application returns an explicit error and never invents scores.
+6. Enter `https://YOUR_PROJECT.vercel.app/api` in the Android APK's server
+   settings. A debug APK can be rebuilt with the URL prefilled, but release
+   signing still requires your own signing credentials.
+
+The single FastAPI deployment and CDN-served React assets share an HTTPS origin.
+The Neon pooler handles connections; PostgreSQL stores users and sessions and
+enforces shared request quotas. Vercel Hobby does not provide a long-lived
+WebSocket server: device-native and browser speech APIs with HTTP requests
+provide voice interaction without persistent streaming connections. Free plan
+limits and provider quotas are subject to change. No credit card or paid
+add-on should be enabled for this deployment.
