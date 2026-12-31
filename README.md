@@ -4,6 +4,22 @@ An intelligent, full-stack AI-powered mock interview platform designed to help j
 
 ---
 
+## 🚀 Live Website & Mobile App
+
+| Platform | Access |
+| --- | --- |
+| 🌐 **Web application (latest public demo)** | [Open InterviewCoach](https://ai-interview-coach-mobile.vercel.app/) |
+| 🖥️ **Web review preview** | [Open preview](https://ai-interview-coach-preview.vercel.app/) (may require Vercel sign-in) |
+| 📱 **Installable mobile web app (PWA)** | [Open on your phone](https://ai-interview-coach-mobile.vercel.app/) and use your browser's Install app or Add to Home Screen option if available. |
+| 🤖 **Android APK** | [Download the latest debug APK from GitHub Actions](https://github.com/Aditya2108cse/AI-Interview-Coach/actions/runs/52847928077) — select the `interview-coach-debug-apk` artifact, extract the ZIP, and install the APK on a compatible Android device (API 26+). |
+
+[![Live Website](https://img.shields.io/badge/Live%20Website-Vercel-000000?logo=vercel)](https://ai-interview-coach-mobile.vercel.app/)
+[![Android APK](https://img.shields.io/badge/Android-Debug%20APK-3DDC84?logo=android&logoColor=white)](https://github.com/Aditya2108cse/AI-Interview-Coach/actions/runs/52847928077)
+
+> The public demo and Android build use the updated [`feature/ui-ai-upgrade` source branch](https://github.com/Aditya2108cse/AI-Interview-Coach/tree/feature/ui-ai-upgrade), which includes curated interview practice without an AI key and optional Gemini-powered interviews. The demo has a separate database. The APK is a CI debug build, not a signed Play Store release. GitHub artifact downloads require sign-in and the linked artifact expires on March 30, 2027; use the [Android build instructions](https://github.com/Aditya2108cse/AI-Interview-Coach/tree/feature/ui-ai-upgrade#android) for future builds.
+
+---
+
 ## 🌟 Key Features
 
 - 🤖 **AI Mock Interviewer**: Generates role-tailored interview questions based on candidate resume content. Includes browser **Text-to-Speech (TTS)** to read questions aloud with interactive audio controls.
@@ -74,7 +90,7 @@ Create a `.env` file inside the `backend` directory:
 ```env
 GEMINI_API_KEY=your_gemini_api_key_here
 DATABASE_URL=sqlite:///./sql_app.db
-SECRET_KEY=supersecretkey123
+SECRET_KEY=replace_with_a_long_random_secret
 ```
 
 Start the FastAPI server:
