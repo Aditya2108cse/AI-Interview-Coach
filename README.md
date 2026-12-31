@@ -6,7 +6,8 @@ A full-stack interview preparation platform for students, freshers and job seeke
 Practice role-specific questions, improve your answers, analyze resumes against job
 descriptions, and track your progress on the web or Android.
 
-[Public mobile demo](https://ai-interview-coach-mobile.vercel.app) ·
+[Live website / mobile PWA](https://ai-interview-coach-mobile.vercel.app/) ·
+[Android APK (GitHub Actions)](https://github.com/Aditya2108cse/AI-Interview-Coach/actions/runs/52847928077) ·
 [Protected review preview](https://ai-interview-coach-preview-mu1k0rw2o-aditya2108cses-projects.vercel.app) ·
 [Setup guide](docs/local-setup.md) · [Architecture](docs/architecture.md) ·
 [Deployment guide](docs/deployment.md)
@@ -120,6 +121,8 @@ For Linux/macOS, optional Gemini/email setup, voice-model downloads,
 troubleshooting and Android builds, see [local setup](docs/local-setup.md).
 
 ## Android
+
+**Download:** [Latest verified CI debug APK](https://github.com/Aditya2108cse/AI-Interview-Coach/actions/runs/52847928077). Sign in to GitHub, download the `interview-coach-debug-apk` artifact and extract the ZIP. It expires March 30, 2027. This is a debug APK, not a signed store release; build instructions below remain available after expiration.
 
 The same React frontend is packaged using Capacitor. Use JDK 21, Android Studio
 and the required Android SDK/build tools. With the frontend dependencies installed:
